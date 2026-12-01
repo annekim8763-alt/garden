@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Garden</title>
+<style>
+  body{font-family:sans-serif;max-width:600px;margin:60px auto;padding:0 20px}
+  h1{font-size:24px}
+  a{display:block;padding:14px 18px;margin:10px 0;border:1px solid #ddd;
+    border-radius:10px;text-decoration:none;color:#222}
+  a:hover{background:#f5f5f5}
+</style>
+</head>
+<body>
+  <h1>🌱 Garden</h1>
+  <a href="v261130.html">메뉴 ver1</a>
+  <a href="v261201.html">메뉴 수정 ver2 - 261201</a>
+</body>
+</html>
