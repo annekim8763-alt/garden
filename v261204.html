@@ -885,24 +885,6 @@
           </div>
         </div>
 
-        <!-- OAuth 클라이언트 ID 설정 -->
-        <div class="space-y-1.5">
-          <label for="gdriveClientIdInput" class="block text-xs font-bold text-slate-700">
-            Google OAuth 2.0 클라이언트 ID <span class="text-rose-500">*</span>
-          </label>
-          <div class="flex gap-2">
-            <input type="text" id="gdriveClientIdInput" placeholder="예: 1234567890-abcxyz.apps.googleusercontent.com"
-              class="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-500" />
-            <button type="button" onclick="saveGoogleClientId()"
-              class="px-3 py-2 rounded-xl bg-slate-800 text-white text-xs font-semibold hover:bg-slate-900 transition cursor-pointer whitespace-nowrap">
-              ID 저장
-            </button>
-          </div>
-          <p class="text-[11px] text-slate-500">
-            ※ 한 번 저장해 두면 브라우저에 기억되며, 로그인 버튼만 눌러 바로 동기화할 수 있습니다.
-          </p>
-        </div>
-
         <!-- 로그인 / 수동 동기화 / 로그아웃 액션 버튼 -->
         <div class="flex flex-wrap items-center gap-2 pt-1">
           <button type="button" id="gdriveConnectBtn" onclick="connectGoogleDrive()"
@@ -921,26 +903,30 @@
           </button>
         </div>
 
-        <!-- 설정 안내 가이드 (접기/펼치기) -->
+        <!-- 고급 설정: 내장된 클라이언트 ID 확인 및 변경 (접기/펼치기) -->
         <details class="rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-xs text-slate-600 space-y-2">
           <summary class="font-bold text-slate-800 cursor-pointer select-none">
-            📘 무료 Google 클라이언트 ID 발급 방법 (최초 1회 · 2분 소요)
+            ⚙️ 고급 설정 (연결된 Google 앱 클라이언트 ID 확인)
           </summary>
-          <ol class="list-decimal list-inside space-y-1.5 pt-2 text-[11px] leading-relaxed text-slate-600">
-            <li>이 HTML 파일을 <strong>Netlify Drop</strong>이나 <strong>GitHub Pages</strong>에 올려 <code>https://</code> 웹 주소를 만듭니다. (로컬 <code>file://</code> 경로에서는 구글 로그인이 제한됩니다.)</li>
-            <li><strong>Google Cloud Console</strong>에 접속해 새 프로젝트를 만들고 <strong>[API 및 서비스 → 라이브러리]</strong>에서 <strong>Google Drive API</strong>를 사용 설정합니다.</li>
-            <li><strong>[OAuth 동의 화면]</strong>을 <strong>외부(External)</strong>로 생성하고, 테스트 사용자에 본인 Gmail 주소를 추가합니다.</li>
-            <li><strong>[사용자 인증 정보 → + 사용자 인증 정보 만들기 → OAuth 클라이언트 ID]</strong>에서 유형을 <strong>웹 애플리케이션</strong>으로 선택합니다.</li>
-            <li>
-              <strong>승인된 자바스크립트 원본</strong>에 현재 웹 주소를 등록한 뒤 발급된 클라이언트 ID를 위 입력칸에 붙여넣으세요.
-              <div class="mt-1 flex items-center gap-1.5 bg-white border border-slate-200 rounded-lg px-2.5 py-1.5">
-                <span class="text-[11px] font-mono text-slate-700 truncate flex-1" id="currentOriginDisplay">https://...</span>
-                <button type="button" onclick="copyCurrentOrigin()" class="px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-[10px] font-bold text-slate-700 cursor-pointer shrink-0">
-                  주소 복사
-                </button>
-              </div>
-            </li>
-          </ol>
+          <div class="pt-2 space-y-2">
+            <label for="gdriveClientIdInput" class="block text-[11px] font-bold text-slate-700">
+              Google OAuth 2.0 클라이언트 ID (기본 내장됨)
+            </label>
+            <div class="flex gap-2">
+              <input type="text" id="gdriveClientIdInput" placeholder="클라이언트 ID"
+                class="flex-1 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-500" />
+              <button type="button" onclick="saveGoogleClientId()"
+                class="px-3 py-1.5 rounded-xl bg-slate-800 text-white text-xs font-semibold hover:bg-slate-900 transition cursor-pointer whitespace-nowrap">
+                변경 저장
+              </button>
+            </div>
+            <div class="flex items-center gap-1.5 bg-white border border-slate-200 rounded-lg px-2.5 py-1.5">
+              <span class="text-[11px] font-mono text-slate-700 truncate flex-1" id="currentOriginDisplay">https://...</span>
+              <button type="button" onclick="copyCurrentOrigin()" class="px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-[10px] font-bold text-slate-700 cursor-pointer shrink-0">
+                현재 주소 복사
+              </button>
+            </div>
+          </div>
         </details>
       </div>
 
@@ -959,6 +945,7 @@
     // =========================================================================
     const STORAGE_KEY = 'garden_diary_gantt_entries_v1';
     const WEATHER_STORAGE_KEY = 'garden_diary_weather_by_date_v1';
+    const DEFAULT_GDRIVE_CLIENT_ID = '451489978868-n2fobp8jsvusohi25rk3hsei0cdqrbun.apps.googleusercontent.com';
     const GDRIVE_CLIENT_ID_KEY = 'garden_diary_gdrive_client_id_v1';
     const GDRIVE_META_KEY = 'garden_diary_gdrive_meta_v1';
     const GDRIVE_FILE_NAME = '텃밭일지_자동동기화.json';
@@ -3227,11 +3214,18 @@
     // =========================================================================
     // 11-2. 구글 드라이브 API 연동 및 실시간 동기화 엔진
     // =========================================================================
+    function getEffectiveGoogleClientId() {
+      const inputVal = (document.getElementById('gdriveClientIdInput')?.value || '').trim();
+      if (inputVal) return inputVal;
+      const savedVal = (localStorage.getItem(GDRIVE_CLIENT_ID_KEY) || '').trim();
+      return savedVal || DEFAULT_GDRIVE_CLIENT_ID;
+    }
+
     function initGoogleDriveState() {
       try {
-        const savedClientId = localStorage.getItem(GDRIVE_CLIENT_ID_KEY) || '';
+        const effectiveClientId = getEffectiveGoogleClientId();
         const input = document.getElementById('gdriveClientIdInput');
-        if (input && savedClientId) input.value = savedClientId;
+        if (input) input.value = effectiveClientId;
 
         const metaRaw = localStorage.getItem(GDRIVE_META_KEY);
         if (metaRaw) {
@@ -3384,13 +3378,11 @@
         return;
       }
 
-      const clientId = (document.getElementById('gdriveClientIdInput')?.value || localStorage.getItem(GDRIVE_CLIENT_ID_KEY) || '').trim();
+      const clientId = getEffectiveGoogleClientId();
       if (!clientId) {
-        showToast('먼저 Google OAuth 클라이언트 ID를 입력하고 저장해주세요.');
-        document.getElementById('gdriveClientIdInput')?.focus();
+        showToast('Google OAuth 클라이언트 ID가 설정되지 않았습니다.');
         return;
       }
-      localStorage.setItem(GDRIVE_CLIENT_ID_KEY, clientId);
 
       if (!window.google || !google.accounts || !google.accounts.oauth2) {
         showToast('구글 인증 모듈을 불러오는 중입니다. 잠시 후 다시 시도해주세요.');
