@@ -1116,6 +1116,7 @@
     let gdriveLastSyncAt = '';
     let gdriveTokenClient = null;
     let isGdriveSyncing = false;
+    let isRefreshingGdriveToken = false;
 
     // PWA 설치 프롬프트 저장
     let deferredInstallPrompt = null;
@@ -1193,8 +1194,13 @@
         console.error('스토리지 저장 오류:', err);
       }
       updateBadges();
-      if (triggerCloudSync && gdriveAccessToken && Date.now() < gdriveTokenExpiresAt) {
-        uploadToGoogleDrive(false);
+      if (triggerCloudSync && gdriveUserEmail) {
+        if (gdriveAccessToken && Date.now() < gdriveTokenExpiresAt) {
+          uploadToGoogleDrive(false);
+        } else {
+          // 토큰이 만료된 경우 백그라운드 무음 자동 연장 후 업로드 시도
+          silentRefreshGoogleToken(() => uploadToGoogleDrive(false));
+        }
       }
     }
 
@@ -2670,9 +2676,53 @@
 
         if (gdriveAccessToken && Date.now() < gdriveTokenExpiresAt) {
           syncWithGoogleDrive(false);
+        } else if (gdriveUserEmail) {
+          // 페이지 재접속 시 기존 연동 계정이 있으면 무음 자동 연장 시도
+          setTimeout(() => {
+            silentRefreshGoogleToken(() => syncWithGoogleDrive(false));
+          }, 800);
         }
       } catch (err) {
         console.warn('구글 드라이브 상태 초기화 오류:', err);
+      }
+    }
+
+    // 백그라운드 무음 토큰 자동 연장 (팝업 없이 1시간 세션 연장)
+    function silentRefreshGoogleToken(onSuccess) {
+      if (!gdriveUserEmail || isRefreshingGdriveToken) return;
+      if (window.location.protocol === 'file:') return;
+      if (!window.google || !google.accounts || !google.accounts.oauth2) return;
+
+      isRefreshingGdriveToken = true;
+      try {
+        const clientId = getEffectiveGoogleClientId();
+        const silentClient = google.accounts.oauth2.initTokenClient({
+          client_id: clientId,
+          scope: GDRIVE_SCOPE,
+          hint: gdriveUserEmail,
+          callback: async (tokenResponse) => {
+            isRefreshingGdriveToken = false;
+            if (tokenResponse && tokenResponse.access_token) {
+              gdriveAccessToken = tokenResponse.access_token;
+              const expiresIn = Number(tokenResponse.expires_in || 3500);
+              gdriveTokenExpiresAt = Date.now() + (expiresIn - 60) * 1000;
+              saveGoogleDriveMeta();
+              updateGoogleDriveUI();
+              if (typeof onSuccess === 'function') {
+                await onSuccess();
+              }
+            }
+          },
+          error_callback: () => {
+            isRefreshingGdriveToken = false;
+            updateGoogleDriveUI();
+          }
+        });
+
+        silentClient.requestAccessToken({ prompt: 'none' });
+      } catch (err) {
+        isRefreshingGdriveToken = false;
+        console.warn('무음 토큰 자동 연장 건너뜀:', err);
       }
     }
 
@@ -2990,8 +3040,12 @@
     });
 
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible' && gdriveAccessToken && Date.now() < gdriveTokenExpiresAt) {
-        syncWithGoogleDrive(false);
+      if (document.visibilityState === 'visible' && gdriveUserEmail) {
+        if (gdriveAccessToken && Date.now() < gdriveTokenExpiresAt) {
+          syncWithGoogleDrive(false);
+        } else {
+          silentRefreshGoogleToken(() => syncWithGoogleDrive(false));
+        }
       }
     });
 
