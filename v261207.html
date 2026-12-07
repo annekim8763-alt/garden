@@ -1009,145 +1009,167 @@
 
   <script>
     // =========================================================================
-    // 1. 상수 및 메타데이터 정의
+    // 1. 기본 상수 및 메타데이터 정의
     // =========================================================================
-    const STORAGE_KEY = 'garden_diary_gantt_entries_v1';
-    const WEATHER_STORAGE_KEY = 'garden_diary_weather_by_date_v1';
-    const DEFAULT_GDRIVE_CLIENT_ID = '451489978868-n2fobp8jsvusohi25rk3hsei0cdqrbun.apps.googleusercontent.com';
-    const GDRIVE_CLIENT_ID_KEY = 'garden_diary_gdrive_client_id_v1';
-    const GDRIVE_META_KEY = 'garden_diary_gdrive_meta_v1';
+    const STORAGE_KEY = 'farming_gantt_calendar_v1';
+    const DEFAULT_GOOGLE_CLIENT_ID = '451489978868-n2fobp8jsvusohi25rk3hsei0cdqrbun.apps.googleusercontent.com';
     const GDRIVE_FILE_NAME = '텃밭일지_자동동기화.json';
     const GDRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/userinfo.email';
 
     const WEATHER_META = {
-      sunny: { key: 'sunny', label: '맑음', icon: '☀️' },
-      cloudy: { key: 'cloudy', label: '흐림', icon: '☁️' },
-      rain: { key: 'rain', label: '비', icon: '🌧️' },
-      storm: { key: 'storm', label: '소나기/천둥', icon: '⛈️' },
-      snow: { key: 'snow', label: '눈/서리', icon: '❄️' },
-      windy: { key: 'windy', label: '바람강함', icon: '💨' }
+      sunny: { label: '맑음', icon: '☀️', badgeClass: 'bg-amber-50 text-amber-800 border-amber-200' },
+      cloudy: { label: '흐림', icon: '☁️', badgeClass: 'bg-slate-100 text-slate-700 border-slate-300' },
+      rain: { label: '비', icon: '🌧️', badgeClass: 'bg-blue-50 text-blue-800 border-blue-200' },
+      storm: { label: '소나기/천둥', icon: '⛈️', badgeClass: 'bg-indigo-50 text-indigo-800 border-indigo-200' },
+      snow: { label: '눈/서리', icon: '❄️', badgeClass: 'bg-cyan-50 text-cyan-800 border-cyan-200' },
+      windy: { label: '바람강함', icon: '💨', badgeClass: 'bg-teal-50 text-teal-800 border-teal-200' }
     };
 
     const TASK_META = {
       sowing: {
-        key: 'sowing',
         label: '파종',
         icon: '🫘',
-        badgeBg: 'bg-[#F5EBE0]',
-        badgeText: 'text-[#5C3A21]',
-        badgeBorder: 'border-[#D5BDAF]',
+        badgeClass: 'bg-[#F5EBE0] text-[#5C3A21] border-[#D5BDAF]',
         barColor: '#A47148',
-        barBgClass: 'bg-[#A47148] text-white'
+        btnActive: 'bg-[#F5EBE0] text-[#5C3A21] border-[#A47148] ring-2 ring-[#A47148]/30 font-bold'
       },
       germination: {
-        key: 'germination',
         label: '발아',
         icon: '🌱',
-        badgeBg: 'bg-teal-50',
-        badgeText: 'text-teal-800',
-        badgeBorder: 'border-teal-200',
+        badgeClass: 'bg-teal-50 text-teal-800 border-teal-200',
         barColor: '#14B8A6',
-        barBgClass: 'bg-teal-500 text-white'
+        btnActive: 'bg-teal-50 text-teal-900 border-teal-500 ring-2 ring-teal-500/30 font-bold'
       },
       transplanting: {
-        key: 'transplanting',
         label: '정식',
         icon: '🌿',
-        badgeBg: 'bg-lime-50',
-        badgeText: 'text-lime-800',
-        badgeBorder: 'border-lime-200',
-        barColor: '#84CC16',
-        barBgClass: 'bg-lime-500 text-white'
+        badgeClass: 'bg-lime-50 text-lime-800 border-lime-200',
+        barColor: '#65A30D',
+        btnActive: 'bg-lime-50 text-lime-900 border-lime-500 ring-2 ring-lime-500/30 font-bold'
       },
       caring: {
-        key: 'caring',
         label: '돌보기',
         icon: '💧',
-        badgeBg: 'bg-sky-50',
-        badgeText: 'text-sky-800',
-        badgeBorder: 'border-sky-200',
-        barColor: '#0EA5E9',
-        barBgClass: 'bg-sky-500 text-white'
+        badgeClass: 'bg-sky-50 text-sky-800 border-sky-200',
+        barColor: '#0284C7',
+        btnActive: 'bg-sky-50 text-sky-900 border-sky-500 ring-2 ring-sky-500/30 font-bold'
       },
       harvesting: {
-        key: 'harvesting',
         label: '수확',
         icon: '🧺',
-        badgeBg: 'bg-amber-50',
-        badgeText: 'text-amber-800',
-        badgeBorder: 'border-amber-200',
-        barColor: '#F59E0B',
-        barBgClass: 'bg-amber-500 text-white'
+        badgeClass: 'bg-amber-50 text-amber-800 border-amber-200',
+        barColor: '#D97706',
+        btnActive: 'bg-amber-50 text-amber-900 border-amber-500 ring-2 ring-amber-500/30 font-bold'
       }
     };
 
     const TASK_ORDER = ['sowing', 'germination', 'transplanting', 'caring', 'harvesting'];
-    const MONTH_NAMES = ['1월', '2월', '3월', '4월', '5월', '6월', '7월', '8월', '9월', '10월', '11월', '12월'];
-    const DEKAD_NAMES = ['상', '중', '하'];
-    const WEEKDAY_NAMES = ['일', '월', '화', '수', '목', '금', '토'];
 
-    // 24절기 데이터 (2024~2028)
     const SOLAR_TERMS_BY_YEAR = {
-      2024: {
-        '01-06': '소한', '01-20': '대한', '02-04': '입춘', '02-19': '우수',
-        '03-05': '경칩', '03-20': '춘분', '04-04': '청명', '04-19': '곡우',
-        '05-05': '입하', '05-20': '소만', '06-05': '망종', '06-21': '하지',
-        '07-06': '소서', '07-22': '대서', '08-07': '입추', '08-22': '처서',
-        '09-07': '백로', '09-22': '추분', '10-08': '한로', '10-23': '상강',
-        '11-07': '입동', '11-22': '소설', '12-06': '대설', '12-21': '동지'
-      },
       2025: {
-        '01-05': '소한', '01-20': '대한', '02-03': '입춘', '02-18': '우수',
-        '03-05': '경칩', '03-20': '춘분', '04-04': '청명', '04-20': '곡우',
-        '05-05': '입하', '05-21': '소만', '06-05': '망종', '06-21': '하지',
-        '07-07': '소서', '07-22': '대서', '08-07': '입추', '08-23': '처서',
-        '09-07': '백로', '09-23': '추분', '10-08': '한로', '10-23': '상강',
-        '11-07': '입동', '11-22': '소설', '12-07': '대설', '12-22': '동지'
+        '02-03': '입춘', '02-18': '우수', '03-05': '경칩', '03-20': '춘분',
+        '04-04': '청명', '04-20': '곡우', '05-05': '입하', '05-21': '소만',
+        '06-05': '망종', '06-21': '하지', '07-07': '소서', '07-22': '대서',
+        '08-07': '입추', '08-23': '처서', '09-07': '백로', '09-23': '추분',
+        '10-08': '한로', '10-23': '상강', '11-07': '입동', '11-22': '소설',
+        '12-07': '대설', '12-22': '동지', '01-05': '소한', '01-20': '대한'
       },
       2026: {
-        '01-05': '소한', '01-20': '대한', '02-04': '입춘', '02-18': '우수',
-        '03-05': '경칩', '03-20': '춘분', '04-05': '청명', '04-20': '곡우',
-        '05-05': '입하', '05-21': '소만', '06-05': '망종', '06-21': '하지',
-        '07-07': '소서', '07-23': '대서', '08-07': '입추', '08-23': '처서',
-        '09-07': '백로', '09-23': '추분', '10-08': '한로', '10-23': '상강',
-        '11-07': '입동', '11-22': '소설', '12-07': '대설', '12-22': '동지'
+        '02-04': '입춘', '02-19': '우수', '03-05': '경칩', '03-20': '춘분',
+        '04-05': '청명', '04-20': '곡우', '05-05': '입하', '05-21': '소만',
+        '06-06': '망종', '06-21': '하지', '07-07': '소서', '07-23': '대서',
+        '08-07': '입추', '08-23': '처서', '09-07': '백로', '09-23': '추분',
+        '10-08': '한로', '10-23': '상강', '11-07': '입동', '11-22': '소설',
+        '12-07': '대설', '12-22': '동지', '01-05': '소한', '01-20': '대한'
       },
       2027: {
-        '01-05': '소한', '01-20': '대한', '02-04': '입춘', '02-19': '우수',
-        '03-06': '경칩', '03-21': '춘분', '04-05': '청명', '04-20': '곡우',
-        '05-06': '입하', '05-21': '소만', '06-06': '망종', '06-21': '하지',
-        '07-07': '소서', '07-23': '대서', '08-08': '입추', '08-23': '처서',
-        '09-08': '백로', '09-23': '추분', '10-08': '한로', '10-24': '상강',
-        '11-07': '입동', '11-22': '소설', '12-07': '대설', '12-22': '동지'
-      },
-      2028: {
-        '01-06': '소한', '01-20': '대한', '02-04': '입춘', '02-19': '우수',
-        '03-05': '경칩', '03-20': '춘분', '04-04': '청명', '04-19': '곡우',
-        '05-05': '입하', '05-20': '소만', '06-05': '망종', '06-21': '하지',
-        '07-06': '소서', '07-22': '대서', '08-07': '입추', '08-22': '처서',
-        '09-07': '백로', '09-22': '추분', '10-08': '한로', '10-23': '상강',
-        '11-07': '입동', '11-22': '소설', '12-06': '대설', '12-21': '동지'
+        '02-04': '입춘', '02-19': '우수', '03-06': '경칩', '03-21': '춘분',
+        '04-05': '청명', '04-20': '곡우', '05-06': '입하', '05-21': '소만',
+        '06-06': '망종', '06-21': '하지', '07-07': '소서', '07-23': '대서',
+        '08-08': '입추', '08-23': '처서', '09-08': '백로', '09-23': '추분',
+        '10-08': '한로', '10-23': '상강', '11-07': '입동', '11-22': '소설',
+        '12-07': '대설', '12-22': '동지', '01-05': '소한', '01-20': '대한'
       }
     };
 
-    const SOLAR_TERM_DEFAULT = {
+    const DEFAULT_SOLAR_TERMS = {
       '01-05': '소한', '01-20': '대한', '02-04': '입춘', '02-19': '우수',
       '03-05': '경칩', '03-20': '춘분', '04-05': '청명', '04-20': '곡우',
-      '05-05': '입하', '05-21': '소만', '06-05': '망종', '06-21': '하지',
-      '07-07': '소서', '07-22': '대서', '08-07': '입추', '08-23': '처서',
+      '05-05': '입하', '05-21': '소만', '06-06': '망종', '06-21': '하지',
+      '07-07': '소서', '07-23': '대서', '08-07': '입추', '08-23': '처서',
       '09-07': '백로', '09-23': '추분', '10-08': '한로', '10-23': '상강',
       '11-07': '입동', '11-22': '소설', '12-07': '대설', '12-22': '동지'
     };
 
-    function getSolarTermInfo(dateStr) {
-      if (!dateStr || dateStr.length < 10) return null;
-      const year = parseInt(dateStr.slice(0, 4), 10);
-      const mmdd = dateStr.slice(5, 10);
-      const map = SOLAR_TERMS_BY_YEAR[year] || SOLAR_TERM_DEFAULT;
-      return map[mmdd] || null;
+    // =========================================================================
+    // 2. 전역 상태 관리
+    // =========================================================================
+    const nowDate = new Date();
+    const state = {
+      currentYear: nowDate.getFullYear(),
+      currentMonth: nowDate.getMonth() + 1,
+      pickerYear: nowDate.getFullYear(),
+      activeView: 'diary',
+      entries: [], // { id, date, crop, task, memo }
+      weatherByDate: {}, // { 'YYYY-MM-DD': { weather, minTemp, maxTemp } }
+      selectedModalDate: '',
+      selectedWeather: '',
+      selectedTask: '',
+
+      // 연단위 재배차트 상태
+      ganttResolution: 'month', // 'month' | 'dekad'
+      ganttSelectedCrops: null, // null이면 전체 선택
+      ganttSelectedTasks: ['sowing', 'germination', 'transplanting', 'caring', 'harvesting'],
+      expandedMobileCrops: {},
+
+      // 작물 재배차트(연도 비교) 상태
+      compareViewMode: 'table', // 'table' | 'gantt'
+      compareGanttResolution: 'month',
+      compareSelectedCrops: [],
+      compareSelectedYears: [],
+
+      // 모달 임시 선택 상태
+      tempModalCrops: [],
+      tempModalYears: [],
+      cropSelectTarget: 'gantt', // 'gantt' | 'compare'
+      confirmActionType: null,
+
+      // 구글 드라이브 상태
+      gdriveClientId: DEFAULT_GOOGLE_CLIENT_ID,
+      gdriveAccessToken: '',
+      gdriveTokenExpiry: 0,
+      gdriveUserEmail: '',
+      gdriveFileId: '',
+      gdriveLastSync: '',
+      updatedAt: 0
+    };
+
+    // =========================================================================
+    // 3. 날짜 · 음력 · 24절기 유틸리티
+    // =========================================================================
+    function formatDateStr(y, m, d) {
+      return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
     }
 
-    // 음력 날짜 포맷터 (Intl Chinese Calendar 기반, 윤달 지원)
+    function getTodayStr() {
+      const t = new Date();
+      return formatDateStr(t.getFullYear(), t.getMonth() + 1, t.getDate());
+    }
+
+    function formatKoreanDateWithDay(dateStr) {
+      const [y, m, d] = dateStr.split('-').map(Number);
+      const dt = new Date(y, m - 1, d);
+      const days = ['일', '월', '화', '수', '목', '금', '토'];
+      return `${y}년 ${m}월 ${d}일 (${days[dt.getDay()]})`;
+    }
+
+    function getSolarTermName(dateStr) {
+      const [y, m, d] = dateStr.split('-');
+      const md = `${m}-${d}`;
+      const yearMap = SOLAR_TERMS_BY_YEAR[Number(y)] || DEFAULT_SOLAR_TERMS;
+      return yearMap[md] || '';
+    }
+
     let _lunarFormatter = null;
     try {
       _lunarFormatter = new Intl.DateTimeFormat('ko-KR-u-ca-chinese', {
@@ -1158,277 +1180,151 @@
       _lunarFormatter = null;
     }
 
-    function getLunarDateLabel(dateStr) {
-      if (!_lunarFormatter || !dateStr) return '';
+    function getLunarLabel(dateStr) {
+      if (!_lunarFormatter) return '';
       try {
         const [y, m, d] = dateStr.split('-').map(Number);
-        const dateObj = new Date(y, m - 1, d, 12, 0, 0);
-        const parts = _lunarFormatter.formatToParts(dateObj);
-        let monthRaw = '';
-        let dayRaw = '';
+        const dt = new Date(y, m - 1, d, 12, 0, 0);
+        const parts = _lunarFormatter.formatToParts(dt);
+        let monthVal = '';
+        let dayVal = '';
+        let isLeap = false;
+
         for (const p of parts) {
-          if (p.type === 'month') monthRaw = p.value;
-          if (p.type === 'day') dayRaw = p.value;
+          if (p.type === 'month') {
+            if (p.value.includes('윤')) isLeap = true;
+            monthVal = p.value.replace(/[^0-9]/g, '');
+          } else if (p.type === 'day') {
+            dayVal = p.value.replace(/[^0-9]/g, '');
+          }
         }
-        const isLeap = monthRaw.includes('윤');
-        const monthNum = parseInt(monthRaw.replace(/[^0-9]/g, ''), 10);
-        const dayNum = parseInt(dayRaw.replace(/[^0-9]/g, ''), 10);
-        if (isNaN(monthNum) || isNaN(dayNum)) return '';
-        const prefix = isLeap ? '윤' : '음';
-        return `${prefix} ${String(monthNum).padStart(2, '0')}.${String(dayNum).padStart(2, '0')}`;
+        if (!monthVal || !dayVal) return '';
+        const mm = monthVal.padStart(2, '0');
+        const dd = dayVal.padStart(2, '0');
+        return `${isLeap ? '윤' : '음'} ${mm}.${dd}`;
       } catch (e) {
         return '';
       }
     }
 
     // =========================================================================
-    // 2. 전역 상태 관리 (오늘 날짜 기준 자동 초기화)
-    // =========================================================================
-    const _now = new Date();
-    const state = {
-      currentView: 'diary',
-      selectedYear: _now.getFullYear(),
-      currentMonth: _now.getMonth(), // 0 ~ 11
-      pickerYear: _now.getFullYear(),
-      entries: [],
-      weatherByDate: {},
-      selectedModalDate: formatDateISO(_now),
-      formSelectedWeather: '',
-      formSelectedTask: 'sowing',
-      ganttResolution: 'month', // 'month' | 'dekad'
-      ganttSelectedCrops: null, // null이면 전체 선택
-      ganttSelectedTasks: new Set(TASK_ORDER),
-      expandedMobileCrops: new Set(),
-      compareSelectedCrop: '',
-      compareSelectedYears: new Set(),
-      compareViewMode: 'table', // 'table' | 'gantt'
-      compareGanttResolution: 'month',
-      tempModalSelectedCrops: new Set(),
-      tempModalSelectedYears: new Set(),
-      confirmActionType: null,
-      // Google Drive 연동 상태
-      gdriveClientId: DEFAULT_GDRIVE_CLIENT_ID,
-      gdriveAccessToken: '',
-      gdriveTokenExpiresAt: 0,
-      gdriveUserEmail: '',
-      gdriveFileId: '',
-      gdriveLastSync: '',
-      gdriveSyncTimer: null
-    };
-
-    // =========================================================================
-    // 3. 유틸리티 함수
-    // =========================================================================
-    function formatDateISO(dateObj) {
-      const y = dateObj.getFullYear();
-      const m = String(dateObj.getMonth() + 1).padStart(2, '0');
-      const d = String(dateObj.getDate()).padStart(2, '0');
-      return `${y}-${m}-${d}`;
-    }
-
-    function formatKoreanDateWithDay(dateStr) {
-      if (!dateStr) return '';
-      const [y, m, d] = dateStr.split('-').map(Number);
-      const dt = new Date(y, m - 1, d);
-      const dayName = WEEKDAY_NAMES[dt.getDay()];
-      return `${y}년 ${m}월 ${d}일 (${dayName})`;
-    }
-
-    function escapeHTML(str) {
-      if (str === null || str === undefined) return '';
-      return String(str)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#039;');
-    }
-
-    function generateId() {
-      return 'entry_' + Date.now() + '_' + Math.random().toString(36).substring(2, 8);
-    }
-
-    function showToast(message, type = 'success') {
-      const container = document.getElementById('toastContainer');
-      if (!container) return;
-      const toast = document.createElement('div');
-      const colorClass = type === 'error'
-        ? 'bg-rose-800 text-white border-rose-700'
-        : type === 'info'
-          ? 'bg-sky-800 text-white border-sky-700'
-          : 'bg-slate-900 text-white border-slate-700';
-
-      toast.className = `toast-animate pointer-events-auto px-4 py-2.5 rounded-xl shadow-lg border text-xs sm:text-sm font-medium flex items-center gap-2 ${colorClass}`;
-      toast.innerHTML = `<span>${type === 'error' ? '⚠️' : type === 'info' ? '☁️' : '🌿'}</span><span>${escapeHTML(message)}</span>`;
-      container.appendChild(toast);
-
-      setTimeout(() => {
-        toast.style.opacity = '0';
-        toast.style.transition = 'opacity 0.25s ease';
-        setTimeout(() => toast.remove(), 260);
-      }, 2800);
-    }
-
-    // 한글 자모 분해 & 유사도 계산 (오타 포함 유사 작물 추천용)
-    const CHOSUNG = ['ㄱ','ㄲ','ㄴ','ㄷ','ㄸ','ㄹ','ㅁ','ㅂ','ㅃ','ㅅ','ㅆ','ㅇ','ㅈ','ㅉ','ㅊ','ㅋ','ㅌ','ㅍ','ㅎ'];
-    const JUNGSUNG = ['ㅏ','ㅐ','ㅑ','ㅒ','ㅓ','ㅔ','ㅕ','ㅖ','ㅗ','ㅘ','ㅙ','ㅚ','ㅛ','ㅜ','ㅝ','ㅞ','ㅟ','ㅠ','ㅡ','ㅢ','ㅣ'];
-    const JONGSUNG = ['','ㄱ','ㄲ','ㄳ','ㄴ','ㄵ','ㄶ','ㄷ','ㄹ','ㄺ','ㄻ','ㄼ','ㄽ','ㄾ','ㄿ','ㅀ','ㅁ','ㅂ','ㅄ','ㅅ','ㅆ','ㅇ','ㅈ','ㅊ','ㅋ','ㅌ','ㅍ','ㅎ'];
-
-    function decomposeHangul(str) {
-      let result = '';
-      for (let i = 0; i < str.length; i++) {
-        const code = str.charCodeAt(i);
-        if (code >= 0xAC00 && code <= 0xD7A3) {
-          const offset = code - 0xAC00;
-          const cho = Math.floor(offset / 588);
-          const jung = Math.floor((offset % 588) / 28);
-          const jong = offset % 28;
-          result += CHOSUNG[cho] + JUNGSUNG[jung] + (jong ? JONGSUNG[jong] : '');
-        } else {
-          result += str[i].toLowerCase();
-        }
-      }
-      return result;
-    }
-
-    function levenshteinDistance(a, b) {
-      if (a.length === 0) return b.length;
-      if (b.length === 0) return a.length;
-      const matrix = [];
-      for (let i = 0; i <= b.length; i++) matrix[i] = [i];
-      for (let j = 0; j <= a.length; j++) matrix[0][j] = j;
-      for (let i = 1; i <= b.length; i++) {
-        for (let j = 1; j <= a.length; j++) {
-          if (b.charAt(i - 1) === a.charAt(j - 1)) {
-            matrix[i][j] = matrix[i - 1][j - 1];
-          } else {
-            matrix[i][j] = Math.min(
-              matrix[i - 1][j - 1] + 1,
-              matrix[i][j - 1] + 1,
-              matrix[i - 1][j] + 1
-            );
-          }
-        }
-      }
-      return matrix[b.length][a.length];
-    }
-
-    function getSimilarCrops(query, allCrops) {
-      const q = query.trim().toLowerCase();
-      if (!q) return [];
-      const qJamo = decomposeHangul(q);
-
-      const scored = [];
-      for (const crop of allCrops) {
-        const c = crop.toLowerCase();
-        const cJamo = decomposeHangul(c);
-        let score = 0;
-
-        if (c === q) score += 100;
-        else if (c.startsWith(q)) score += 80;
-        else if (c.includes(q) || q.includes(c)) score += 60;
-        else if (cJamo.includes(qJamo) || qJamo.includes(cJamo)) score += 45;
-        else {
-          const dist = levenshteinDistance(qJamo, cJamo);
-          const maxLen = Math.max(qJamo.length, cJamo.length);
-          const ratio = 1 - dist / maxLen;
-          if (ratio >= 0.55 || dist <= 2) {
-            score += Math.round(ratio * 40);
-          }
-        }
-
-        if (score > 0) scored.push({ crop, score });
-      }
-
-      scored.sort((a, b) => b.score - a.score || a.crop.localeCompare(b.crop, 'ko'));
-      return scored.slice(0, 8).map(item => item.crop);
-    }
-
-    // =========================================================================
-    // 4. 로컬 스토리지 저장 / 불러오기 & 구글 드라이브 연동 트리거
+    // 4. 로컬 스토리지 저장 및 불러오기
     // =========================================================================
     function loadFromStorage() {
       try {
-        const rawEntries = localStorage.getItem(STORAGE_KEY);
-        if (rawEntries) {
-          const parsed = JSON.parse(rawEntries);
-          if (Array.isArray(parsed)) state.entries = parsed;
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          state.entries = Array.isArray(parsed.entries) ? parsed.entries : [];
+          state.weatherByDate = parsed.weatherByDate && typeof parsed.weatherByDate === 'object' ? parsed.weatherByDate : {};
+          state.updatedAt = parsed.updatedAt || 0;
         }
-        const rawWeather = localStorage.getItem(WEATHER_STORAGE_KEY);
-        if (rawWeather) {
-          const parsedW = JSON.parse(rawWeather);
-          if (parsedW && typeof parsedW === 'object') state.weatherByDate = parsedW;
-        }
-        const savedClientId = localStorage.getItem(GDRIVE_CLIENT_ID_KEY);
-        if (savedClientId && savedClientId.trim()) {
-          state.gdriveClientId = savedClientId.trim();
-        }
-        const rawMeta = localStorage.getItem(GDRIVE_META_KEY);
-        if (rawMeta) {
-          const meta = JSON.parse(rawMeta);
-          state.gdriveUserEmail = meta.email || '';
-          state.gdriveFileId = meta.fileId || '';
-          state.gdriveLastSync = meta.lastSync || '';
-          if (meta.accessToken && meta.expiresAt && Date.now() < meta.expiresAt - 60000) {
-            state.gdriveAccessToken = meta.accessToken;
-            state.gdriveTokenExpiresAt = meta.expiresAt;
-          }
+        const savedClientId = localStorage.getItem('gdrive_client_id');
+        if (savedClientId) state.gdriveClientId = savedClientId;
+
+        const savedEmail = localStorage.getItem('gdrive_user_email');
+        if (savedEmail) state.gdriveUserEmail = savedEmail;
+
+        const savedFileId = localStorage.getItem('gdrive_file_id');
+        if (savedFileId) state.gdriveFileId = savedFileId;
+
+        const savedLastSync = localStorage.getItem('gdrive_last_sync');
+        if (savedLastSync) state.gdriveLastSync = savedLastSync;
+
+        const savedToken = localStorage.getItem('gdrive_access_token');
+        const savedExpiry = Number(localStorage.getItem('gdrive_token_expiry') || 0);
+        if (savedToken && savedExpiry > Date.now() + 60000) {
+          state.gdriveAccessToken = savedToken;
+          state.gdriveTokenExpiry = savedExpiry;
         }
       } catch (err) {
         console.error('데이터 불러오기 오류:', err);
       }
     }
 
-    function saveToStorage(triggerCloudSync = true) {
+    function saveToStorage(skipCloudSync = false) {
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state.entries));
-        localStorage.setItem(WEATHER_STORAGE_KEY, JSON.stringify(state.weatherByDate));
+        state.updatedAt = Date.now();
+        const payload = {
+          entries: state.entries,
+          weatherByDate: state.weatherByDate,
+          updatedAt: state.updatedAt
+        };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
         updateBadges();
-        if (triggerCloudSync && state.gdriveUserEmail) {
-          scheduleGoogleDriveUpload();
+
+        if (!skipCloudSync && state.gdriveUserEmail) {
+          if (isGoogleTokenValid()) {
+            syncWithGoogleDrive(false);
+          } else {
+            silentRefreshGoogleToken(() => syncWithGoogleDrive(false));
+          }
         }
       } catch (err) {
         console.error('데이터 저장 오류:', err);
-        showToast('데이터 저장 중 오류가 발생했습니다.', 'error');
-      }
-    }
-
-    function saveGDriveMeta() {
-      try {
-        localStorage.setItem(GDRIVE_META_KEY, JSON.stringify({
-          email: state.gdriveUserEmail,
-          fileId: state.gdriveFileId,
-          lastSync: state.gdriveLastSync,
-          accessToken: state.gdriveAccessToken,
-          expiresAt: state.gdriveTokenExpiresAt
-        }));
-      } catch (e) {
-        console.error(e);
       }
     }
 
     function updateBadges() {
       const badge = document.getElementById('totalEntriesBadge');
-      if (badge) badge.textContent = String(state.entries.length);
+      if (badge) badge.textContent = state.entries.length;
+    }
+
+    function showToast(msg) {
+      const container = document.getElementById('toastContainer');
+      if (!container) return;
+      const el = document.createElement('div');
+      el.className = 'toast-animate pointer-events-auto bg-slate-900/95 text-white text-xs sm:text-sm font-medium px-4 py-2.5 rounded-xl shadow-lg border border-slate-700 flex items-center gap-2';
+      el.innerHTML = `<span>🌿</span><span>${escapeHtml(msg)}</span>`;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => el.remove(), 260);
+      }, 2800);
+    }
+
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
     }
 
     // =========================================================================
-    // 5. 네비게이션 · 연도 · 월 이동
+    // 5. 네비게이션 및 연·월 전환
     // =========================================================================
+    function syncYearLabels() {
+      const headerYear = document.getElementById('headerYearLabel');
+      if (headerYear) headerYear.textContent = `${state.currentYear}년`;
+
+      const diaryMonth = document.getElementById('diaryMonthLabel');
+      if (diaryMonth) diaryMonth.textContent = `${state.currentYear}년 ${state.currentMonth}월`;
+
+      const ganttTitle = document.getElementById('ganttYearTitle');
+      if (ganttTitle) ganttTitle.textContent = `📊 ${state.currentYear}년 연단위 재배차트`;
+    }
+
     function switchView(viewName) {
-      state.currentView = viewName;
-      ['diary', 'gantt', 'cropCompare', 'list'].forEach(v => {
-        const el = document.getElementById(`view-${v}`);
+      state.activeView = viewName;
+      ['diary', 'gantt', 'cropCompare', 'list'].forEach((v) => {
+        const sec = document.getElementById(`view-${v}`);
         const tab = document.getElementById(`tab-${v}`);
-        if (!el || !tab) return;
-        if (v === viewName) {
-          el.classList.remove('hidden');
-          tab.classList.add('border-botanicalPrimary', 'text-botanicalPrimary', 'font-bold');
-          tab.classList.remove('border-transparent', 'text-slate-500', 'font-medium');
-        } else {
-          el.classList.add('hidden');
-          tab.classList.remove('border-botanicalPrimary', 'text-botanicalPrimary', 'font-bold');
-          tab.classList.add('border-transparent', 'text-slate-500', 'font-medium');
+        if (sec) {
+          if (v === viewName) sec.classList.remove('hidden');
+          else sec.classList.add('hidden');
+        }
+        if (tab) {
+          if (v === viewName) {
+            tab.classList.add('border-botanicalPrimary', 'text-botanicalPrimary', 'font-bold');
+            tab.classList.remove('border-transparent', 'text-slate-500', 'font-medium');
+          } else {
+            tab.classList.remove('border-botanicalPrimary', 'text-botanicalPrimary', 'font-bold');
+            tab.classList.add('border-transparent', 'text-slate-500', 'font-medium');
+          }
         }
       });
 
@@ -1439,61 +1335,48 @@
     }
 
     function changeYear(delta) {
-      state.selectedYear += delta;
-      state.pickerYear = state.selectedYear;
+      state.currentYear += delta;
+      state.pickerYear = state.currentYear;
       syncYearLabels();
-      refreshActiveView();
+      if (state.activeView === 'diary') renderCalendar();
+      else if (state.activeView === 'gantt') renderGanttChart();
+      else if (state.activeView === 'cropCompare') renderCropCompareView();
+      else if (state.activeView === 'list') renderAllList();
     }
 
     function changeMonth(delta) {
       let m = state.currentMonth + delta;
-      let y = state.selectedYear;
-      if (m < 0) {
-        m = 11;
+      let y = state.currentYear;
+      if (m < 1) {
+        m = 12;
         y -= 1;
-      } else if (m > 11) {
-        m = 0;
+      } else if (m > 12) {
+        m = 1;
         y += 1;
       }
+      state.currentYear = y;
       state.currentMonth = m;
-      state.selectedYear = y;
       state.pickerYear = y;
       syncYearLabels();
       renderCalendar();
     }
 
     function goToday() {
-      const today = new Date();
-      state.selectedYear = today.getFullYear();
-      state.currentMonth = today.getMonth();
-      state.pickerYear = today.getFullYear();
+      const t = new Date();
+      state.currentYear = t.getFullYear();
+      state.currentMonth = t.getMonth() + 1;
+      state.pickerYear = state.currentYear;
       syncYearLabels();
       renderCalendar();
+      showToast('오늘 날짜로 이동했습니다.');
     }
 
-    function syncYearLabels() {
-      const headerLabel = document.getElementById('headerYearLabel');
-      if (headerLabel) headerLabel.textContent = `${state.selectedYear}년`;
-      const diaryMonthLabel = document.getElementById('diaryMonthLabel');
-      if (diaryMonthLabel) diaryMonthLabel.textContent = `${state.selectedYear}년 ${state.currentMonth + 1}월`;
-      const ganttTitle = document.getElementById('ganttYearTitle');
-      if (ganttTitle) ganttTitle.textContent = `📊 ${state.selectedYear}년 연단위 재배차트`;
-    }
-
-    function refreshActiveView() {
-      if (state.currentView === 'diary') renderCalendar();
-      else if (state.currentView === 'gantt') renderGanttChart();
-      else if (state.currentView === 'cropCompare') renderCropCompareView();
-      else if (state.currentView === 'list') renderAllList();
-    }
-
-    // 연·월 직접 선택 팝오버
     function toggleMonthYearPicker(e) {
       if (e) e.stopPropagation();
       const popover = document.getElementById('monthYearPickerPopover');
       if (!popover) return;
       if (popover.classList.contains('hidden')) {
-        state.pickerYear = state.selectedYear;
+        state.pickerYear = state.currentYear;
         renderMonthYearPicker();
         popover.classList.remove('hidden');
       } else {
@@ -1507,172 +1390,141 @@
     }
 
     function renderMonthYearPicker() {
-      const yearDisplay = document.getElementById('pickerYearDisplay');
+      const yearDisp = document.getElementById('pickerYearDisplay');
       const grid = document.getElementById('pickerMonthGrid');
-      if (!yearDisplay || !grid) return;
+      if (!yearDisp || !grid) return;
 
-      yearDisplay.textContent = `${state.pickerYear}년`;
-      grid.innerHTML = MONTH_NAMES.map((label, idx) => {
-        const isSelected = state.pickerYear === state.selectedYear && idx === state.currentMonth;
-        const btnClass = isSelected
-          ? 'bg-botanicalPrimary text-white font-bold shadow-2xs'
-          : 'bg-slate-50 hover:bg-emerald-50 text-slate-700 font-medium';
-        return `<button type="button" onclick="selectPickerMonth(${idx})"
-          class="py-1.5 rounded-lg text-xs transition cursor-pointer ${btnClass}">${label}</button>`;
-      }).join('');
+      yearDisp.textContent = `${state.pickerYear}년`;
+      let html = '';
+      for (let m = 1; m <= 12; m++) {
+        const isCurrent = state.pickerYear === state.currentYear && m === state.currentMonth;
+        html += `
+          <button type="button" onclick="selectPickerMonth(${m})"
+            class="py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
+              isCurrent
+                ? 'bg-botanicalPrimary text-white shadow-2xs'
+                : 'bg-slate-50 text-slate-700 hover:bg-emerald-50 hover:text-botanicalPrimary'
+            }">
+            ${m}월
+          </button>
+        `;
+      }
+      grid.innerHTML = html;
     }
 
-    function selectPickerMonth(monthIdx) {
-      state.selectedYear = state.pickerYear;
-      state.currentMonth = monthIdx;
+    function selectPickerMonth(m) {
+      state.currentYear = state.pickerYear;
+      state.currentMonth = m;
       syncYearLabels();
+      renderCalendar();
       const popover = document.getElementById('monthYearPickerPopover');
       if (popover) popover.classList.add('hidden');
-      renderCalendar();
     }
 
     // =========================================================================
-    // 6. 다이어리 캘린더 렌더링 및 터치 스와이프
+    // 6. 다이어리 달력 렌더링 & 모바일 터치 스와이프
     // =========================================================================
-    function formatWeatherDisplay(wObj) {
-      if (!wObj) return '';
-      const meta = wObj.weather && WEATHER_META[wObj.weather] ? WEATHER_META[wObj.weather] : null;
-      const iconStr = meta ? `${meta.icon} ${meta.label}` : '';
-      const hasMin = wObj.minTemp !== undefined && wObj.minTemp !== null && wObj.minTemp !== '';
-      const hasMax = wObj.maxTemp !== undefined && wObj.maxTemp !== null && wObj.maxTemp !== '';
-      const hasLegacy = wObj.temp !== undefined && wObj.temp !== null && wObj.temp !== '';
-
-      let tempStr = '';
-      if (hasMin && hasMax) tempStr = `${wObj.minTemp}~${wObj.maxTemp}°C`;
-      else if (hasMin) tempStr = `최저 ${wObj.minTemp}°C`;
-      else if (hasMax) tempStr = `최고 ${wObj.maxTemp}°C`;
-      else if (hasLegacy) tempStr = `${wObj.temp}°C`;
-
-      return [iconStr, tempStr].filter(Boolean).join(' · ');
-    }
-
-    function formatCompactWeatherChip(wObj) {
-      if (!wObj) return '';
-      const meta = wObj.weather && WEATHER_META[wObj.weather] ? WEATHER_META[wObj.weather] : null;
-      const icon = meta ? meta.icon : '';
-      const hasMin = wObj.minTemp !== undefined && wObj.minTemp !== null && wObj.minTemp !== '';
-      const hasMax = wObj.maxTemp !== undefined && wObj.maxTemp !== null && wObj.maxTemp !== '';
-      const hasLegacy = wObj.temp !== undefined && wObj.temp !== null && wObj.temp !== '';
-
-      let t = '';
-      if (hasMin && hasMax) t = `${wObj.minTemp}/${wObj.maxTemp}°`;
-      else if (hasMin) t = `${wObj.minTemp}°`;
-      else if (hasMax) t = `${wObj.maxTemp}°`;
-      else if (hasLegacy) t = `${wObj.temp}°`;
-
-      return `${icon}${t ? ` ${t}` : ''}`.trim();
-    }
-
     function renderCalendar() {
-      syncYearLabels();
       const grid = document.getElementById('calendarGrid');
       if (!grid) return;
 
-      const year = state.selectedYear;
-      const month = state.currentMonth;
-      const firstDay = new Date(year, month, 1).getDay();
-      const daysInMonth = new Date(year, month + 1, 0).getDate();
-      const prevMonthDays = new Date(year, month, 0).getDate();
-      const todayISO = formatDateISO(new Date());
+      const y = state.currentYear;
+      const m = state.currentMonth;
+      const firstDayOfWeek = new Date(y, m - 1, 1).getDay();
+      const daysInMonth = new Date(y, m, 0).getDate();
+      const todayStr = getTodayStr();
 
-      // 날짜별 일지 맵 구성
-      const entriesByDate = {};
-      for (const entry of state.entries) {
-        if (!entriesByDate[entry.date]) entriesByDate[entry.date] = [];
-        entriesByDate[entry.date].push(entry);
+      // 날짜별 일지 그룹화
+      const entriesMap = {};
+      for (const item of state.entries) {
+        if (!entriesMap[item.date]) entriesMap[item.date] = [];
+        entriesMap[item.date].push(item);
       }
 
-      const totalCells = Math.ceil((firstDay + daysInMonth) / 7) * 7;
-      let html = '';
+      let cellsHtml = '';
 
-      for (let i = 0; i < totalCells; i++) {
-        let cellYear = year;
-        let cellMonth = month;
-        let cellDay = 0;
-        let isOtherMonth = false;
+      // 이전 달 빈 칸
+      for (let i = 0; i < firstDayOfWeek; i++) {
+        cellsHtml += `<div class="min-h-[88px] sm:min-h-[115px] bg-slate-50/60 p-1.5 sm:p-2"></div>`;
+      }
 
-        if (i < firstDay) {
-          isOtherMonth = true;
-          cellDay = prevMonthDays - firstDay + i + 1;
-          cellMonth = month - 1;
-          if (cellMonth < 0) {
-            cellMonth = 11;
-            cellYear -= 1;
-          }
-        } else if (i >= firstDay + daysInMonth) {
-          isOtherMonth = true;
-          cellDay = i - (firstDay + daysInMonth) + 1;
-          cellMonth = month + 1;
-          if (cellMonth > 11) {
-            cellMonth = 0;
-            cellYear += 1;
-          }
-        } else {
-          cellDay = i - firstDay + 1;
+      // 해당 월 날짜 셀
+      for (let d = 1; d <= daysInMonth; d++) {
+        const dateStr = formatDateStr(y, m, d);
+        const dayOfWeek = (firstDayOfWeek + d - 1) % 7;
+        const isToday = dateStr === todayStr;
+        const dayEntries = entriesMap[dateStr] || [];
+        const weatherObj = state.weatherByDate[dateStr];
+        const solarTerm = getSolarTermName(dateStr);
+        const lunarStr = getLunarLabel(dateStr);
+
+        let dateNumColor = 'text-slate-800';
+        if (dayOfWeek === 0) dateNumColor = 'text-rose-600';
+        else if (dayOfWeek === 6) dateNumColor = 'text-blue-600';
+
+        // 날씨·기온 요약 표시
+        let weatherHtml = '';
+        if (weatherObj && (weatherObj.weather || weatherObj.minTemp !== '' || weatherObj.maxTemp !== '')) {
+          const wIcon = weatherObj.weather && WEATHER_META[weatherObj.weather] ? WEATHER_META[weatherObj.weather].icon : '';
+          const hasMin = weatherObj.minTemp !== undefined && weatherObj.minTemp !== '';
+          const hasMax = weatherObj.maxTemp !== undefined && weatherObj.maxTemp !== '';
+          let tempStr = '';
+          if (hasMin && hasMax) tempStr = `${weatherObj.minTemp}/${weatherObj.maxTemp}°`;
+          else if (hasMin) tempStr = `${weatherObj.minTemp}°`;
+          else if (hasMax) tempStr = `${weatherObj.maxTemp}°`;
+
+          weatherHtml = `<span class="inline-flex items-center gap-0.5 text-[10px] sm:text-[11px] text-slate-600 bg-slate-100/90 px-1.5 py-0.5 rounded-md font-medium">${wIcon}${tempStr ? ` ${escapeHtml(tempStr)}` : ''}</span>`;
         }
 
-        const dateISO = `${cellYear}-${String(cellMonth + 1).padStart(2, '0')}-${String(cellDay).padStart(2, '0')}`;
-        const dayOfWeek = i % 7;
-        const isToday = dateISO === todayISO;
-        const lunarLabel = getLunarDateLabel(dateISO);
-        const solarTerm = getSolarTermInfo(dateISO);
-        const dayEntries = entriesByDate[dateISO] || [];
-        const dayWeather = state.weatherByDate[dateISO];
-        const compactWeather = formatCompactWeatherChip(dayWeather);
+        // 작물 칩 인라인 나열 (작물 이름 길이만큼만 표시)
+        let chipsHtml = '';
+        for (const entry of dayEntries) {
+          const tMeta = TASK_META[entry.task] || TASK_META.caring;
+          chipsHtml += `
+            <span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[10px] sm:text-[11px] font-semibold border leading-tight ${tMeta.badgeClass}">
+              <span>${tMeta.icon}</span>
+              <span class="truncate max-w-[78px] sm:max-w-[110px]">${escapeHtml(entry.crop)}</span>
+            </span>
+          `;
+        }
 
-        const dayNumColor = isOtherMonth
-          ? 'text-slate-300'
-          : dayOfWeek === 0
-            ? 'text-rose-500'
-            : dayOfWeek === 6
-              ? 'text-blue-600'
-              : 'text-slate-800';
-
-        const cellBg = isOtherMonth
-          ? 'bg-slate-50/60 hover:bg-slate-100/70'
-          : isToday
-            ? 'bg-emerald-50/40 hover:bg-emerald-50/80'
-            : 'bg-white hover:bg-slate-50/90';
-
-        // 작물 칩 인라인 나열
-        const cropChipsHtml = dayEntries.map(item => {
-          const tMeta = TASK_META[item.task] || TASK_META.caring;
-          return `<span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[10px] sm:text-[11px] font-semibold border ${tMeta.badgeBg} ${tMeta.badgeText} ${tMeta.badgeBorder} leading-tight max-w-full truncate">
-            <span>${tMeta.icon}</span><span class="truncate">${escapeHTML(item.crop)}</span>
-          </span>`;
-        }).join('');
-
-        html += `
-          <div onclick="handleCalendarCellClick('${dateISO}')"
-            class="min-h-[96px] sm:min-h-[120px] p-1.5 sm:p-2 transition cursor-pointer flex flex-col justify-between gap-1 ${cellBg}">
-            <div class="space-y-1">
-              <!-- 상단 날짜 · 음력 · 절기 한 줄 배치 -->
-              <div class="flex items-baseline justify-between gap-1 leading-none">
+        cellsHtml += `
+          <div onclick="handleDateCellClick('${dateStr}')"
+            class="min-h-[88px] sm:min-h-[118px] p-1.5 sm:p-2 transition cursor-pointer flex flex-col justify-between gap-1 hover:bg-emerald-50/40 ${
+              isToday ? 'bg-emerald-50/60 ring-2 ring-inset ring-botanicalPrimary/60' : 'bg-white'
+            }">
+            <div>
+              <!-- 날짜 상단 줄: 양력 + 음력(회색) | 24절기(우측 정렬 볼드) -->
+              <div class="flex items-baseline justify-between gap-1">
                 <div class="flex items-baseline gap-1 min-w-0">
-                  <span class="inline-flex items-center justify-center ${isToday ? 'w-5 h-5 rounded-full bg-botanicalPrimary text-white font-bold' : `font-bold ${dayNumColor}`} text-xs sm:text-sm shrink-0">
-                    ${cellDay}
-                  </span>
-                  ${lunarLabel ? `<span class="text-[9px] sm:text-[10px] text-slate-400 font-normal truncate">${lunarLabel}</span>` : ''}
+                  <span class="text-xs sm:text-sm font-bold ${
+                    isToday ? 'inline-flex items-center justify-center w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-botanicalPrimary text-white' : dateNumColor
+                  }">${d}</span>
+                  ${lunarStr ? `<span class="text-[9px] sm:text-[10px] text-slate-400 font-normal truncate">${escapeHtml(lunarStr)}</span>` : ''}
                 </div>
-                ${solarTerm ? `<span class="text-[10px] sm:text-[11px] font-bold text-teal-800 shrink-0">${solarTerm}</span>` : ''}
+                ${solarTerm ? `<span class="text-[10px] sm:text-[11px] font-bold text-teal-800 shrink-0">${escapeHtml(solarTerm)}</span>` : ''}
               </div>
 
-              <!-- 날씨/기온 요약 -->
-              ${compactWeather ? `<div class="text-[10px] text-slate-500 font-medium truncate">${escapeHTML(compactWeather)}</div>` : ''}
+              <!-- 날씨/기온 -->
+              ${weatherHtml ? `<div class="mt-1">${weatherHtml}</div>` : ''}
 
-              <!-- 작물 칩 가로 인라인 나열 -->
-              ${cropChipsHtml ? `<div class="flex flex-wrap gap-1 pt-0.5">${cropChipsHtml}</div>` : ''}
+              <!-- 작물 칩 인라인 나열 -->
+              ${chipsHtml ? `<div class="mt-1.5 flex flex-wrap gap-1">${chipsHtml}</div>` : ''}
             </div>
           </div>
         `;
       }
 
-      grid.innerHTML = html;
+      // 마지막 주 나머지 빈 칸
+      const totalCells = firstDayOfWeek + daysInMonth;
+      const remainder = totalCells % 7;
+      if (remainder !== 0) {
+        for (let i = 0; i < 7 - remainder; i++) {
+          cellsHtml += `<div class="min-h-[88px] sm:min-h-[115px] bg-slate-50/60 p-1.5 sm:p-2"></div>`;
+        }
+      }
+
+      grid.innerHTML = cellsHtml;
     }
 
     function initCalendarSwipe() {
@@ -1680,114 +1532,118 @@
       if (!container) return;
       let startX = 0;
       let startY = 0;
-      let isTracking = false;
 
       container.addEventListener('touchstart', (e) => {
-        if (e.touches.length !== 1) return;
-        startX = e.touches[0].clientX;
-        startY = e.touches[0].clientY;
-        isTracking = true;
+        if (e.touches.length === 1) {
+          startX = e.touches[0].clientX;
+          startY = e.touches[0].clientY;
+        }
       }, { passive: true });
 
       container.addEventListener('touchend', (e) => {
-        if (!isTracking || e.changedTouches.length !== 1) return;
-        isTracking = false;
-        const dx = e.changedTouches[0].clientX - startX;
-        const dy = e.changedTouches[0].clientY - startY;
-
-        if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.4) {
-          if (dx < 0) changeMonth(1);
-          else changeMonth(-1);
+        if (e.changedTouches.length === 1) {
+          const dx = e.changedTouches[0].clientX - startX;
+          const dy = e.changedTouches[0].clientY - startY;
+          if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+            if (dx < 0) changeMonth(1);
+            else changeMonth(-1);
+          }
         }
       }, { passive: true });
     }
 
-    // 날짜 셀 클릭 분기: 기록(일지 또는 날씨)이 있으면 중간 조회 팝업, 없으면 바로 일지 쓰기 팝업
-    function handleCalendarCellClick(dateISO) {
-      const dayEntries = state.entries.filter(e => e.date === dateISO);
-      const dayWeather = state.weatherByDate[dateISO];
-      const hasWeatherData = dayWeather && (dayWeather.weather || dayWeather.minTemp !== '' || dayWeather.maxTemp !== '' || dayWeather.temp !== '');
+    // =========================================================================
+    // 7. 날짜 클릭 분기 (데이터 유무에 따른 중간 조회 팝업 vs 바로 작성 모달)
+    // =========================================================================
+    function handleDateCellClick(dateStr) {
+      const dayEntries = state.entries.filter((e) => e.date === dateStr);
+      const weatherObj = state.weatherByDate[dateStr];
+      const hasWeather = weatherObj && (weatherObj.weather || weatherObj.minTemp !== '' || weatherObj.maxTemp !== '');
 
-      if (dayEntries.length > 0 || hasWeatherData) {
-        openDayDetailModal(dateISO);
+      if (dayEntries.length > 0 || hasWeather) {
+        openDayDetailModal(dateStr);
       } else {
-        openDayModal(dateISO);
+        openDayModal(dateStr);
       }
     }
 
-    // =========================================================================
-    // 7. 날짜 상세 조회 중간 팝업 모달 (dayDetailModal)
-    // =========================================================================
-    function openDayDetailModal(dateISO) {
-      state.selectedModalDate = dateISO;
+    function openDayDetailModal(dateStr) {
       const modal = document.getElementById('dayDetailModal');
       if (!modal) return;
 
-      document.getElementById('dayDetailDateTitle').textContent = formatKoreanDateWithDay(dateISO);
-      document.getElementById('dayDetailLunarText').textContent = getLunarDateLabel(dateISO);
+      const titleEl = document.getElementById('dayDetailDateTitle');
+      const lunarEl = document.getElementById('dayDetailLunarText');
+      const termEl = document.getElementById('dayDetailSolarTermBadge');
+      const weatherEl = document.getElementById('dayDetailWeatherInfo');
+      const listEl = document.getElementById('dayDetailEntriesList');
+      const newBtn = document.getElementById('dayDetailNewBtn');
+      const weatherEditBtn = document.getElementById('dayDetailWeatherEditBtn');
 
-      const solarTerm = getSolarTermInfo(dateISO);
-      const solarBadge = document.getElementById('dayDetailSolarTermBadge');
-      if (solarTerm) {
-        solarBadge.textContent = `· ${solarTerm}`;
-        solarBadge.classList.remove('hidden');
-      } else {
-        solarBadge.classList.add('hidden');
+      if (titleEl) titleEl.textContent = formatKoreanDateWithDay(dateStr);
+      if (lunarEl) lunarEl.textContent = getLunarLabel(dateStr);
+
+      const term = getSolarTermName(dateStr);
+      if (termEl) {
+        if (term) {
+          termEl.textContent = term;
+          termEl.classList.remove('hidden');
+        } else {
+          termEl.classList.add('hidden');
+        }
       }
 
-      const wObj = state.weatherByDate[dateISO];
-      const wDisplay = formatWeatherDisplay(wObj);
-      document.getElementById('dayDetailWeatherInfo').textContent = wDisplay
-        ? `🌤️ 날씨 기록: ${wDisplay}`
-        : '🌤️ 등록된 날씨 기록이 없습니다.';
+      const wObj = state.weatherByDate[dateStr];
+      if (weatherEl) {
+        if (wObj && (wObj.weather || wObj.minTemp !== '' || wObj.maxTemp !== '')) {
+          const wMeta = wObj.weather ? WEATHER_META[wObj.weather] : null;
+          const wLabel = wMeta ? `${wMeta.icon} ${wMeta.label}` : '';
+          const minPart = wObj.minTemp !== undefined && wObj.minTemp !== '' ? `최저 ${wObj.minTemp}°C` : '';
+          const maxPart = wObj.maxTemp !== undefined && wObj.maxTemp !== '' ? `최고 ${wObj.maxTemp}°C` : '';
+          const tempText = [minPart, maxPart].filter(Boolean).join(' / ');
+          weatherEl.innerHTML = `<span class="font-semibold text-slate-700">${[wLabel, tempText].filter(Boolean).join(' · ')}</span>`;
+        } else {
+          weatherEl.innerHTML = `<span class="text-slate-400">기록된 날씨·기온 정보 없음</span>`;
+        }
+      }
 
-      document.getElementById('dayDetailNewBtn').onclick = () => {
-        closeDayDetailModal();
-        openDayModal(dateISO);
-      };
-
-      document.getElementById('dayDetailWeatherEditBtn').onclick = () => {
-        closeDayDetailModal();
-        openDayModal(dateISO);
-      };
-
-      const dayEntries = state.entries.filter(e => e.date === dateISO);
-      const listEl = document.getElementById('dayDetailEntriesList');
-
-      if (dayEntries.length === 0) {
-        listEl.innerHTML = `
-          <div class="p-4 rounded-xl bg-slate-50 border border-slate-200/80 text-center text-xs text-slate-500">
-            작물 기록은 아직 없고 날씨 정보만 저장되어 있습니다.<br/>
-            우측 상단의 <strong>[+ 새 일지 쓰기]</strong>를 눌러 작물 작업을 기록해 보세요.
-          </div>
-        `;
-      } else {
-        listEl.innerHTML = dayEntries.map(entry => {
-          const tMeta = TASK_META[entry.task] || TASK_META.caring;
-          return `
-            <div class="p-3.5 rounded-xl border border-slate-200 bg-white hover:border-botanicalPrimary/50 hover:bg-emerald-50/20 transition flex items-start justify-between gap-3">
-              <div onclick="editEntryFromDetail('${entry.id}')" class="flex-1 min-w-0 cursor-pointer space-y-1">
-                <div class="flex flex-wrap items-center gap-1.5">
-                  <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold border ${tMeta.badgeBg} ${tMeta.badgeText} ${tMeta.badgeBorder}">
-                    ${tMeta.icon} ${tMeta.label}
-                  </span>
-                  <span class="text-sm font-bold text-slate-900">${escapeHTML(entry.crop)}</span>
+      const dayEntries = state.entries.filter((e) => e.date === dateStr);
+      if (listEl) {
+        if (dayEntries.length === 0) {
+          listEl.innerHTML = `<div class="p-4 rounded-xl border border-dashed border-slate-200 text-center text-xs text-slate-500">날씨만 기록된 날짜입니다. 우측 상단 <strong>[+ 새 일지 쓰기]</strong>로 작물 일지를 추가할 수 있습니다.</div>`;
+        } else {
+          listEl.innerHTML = dayEntries.map((item) => {
+            const tMeta = TASK_META[item.task] || TASK_META.caring;
+            return `
+              <div onclick="closeDayDetailModal(); openDayModal('${dateStr}', '${item.id}')"
+                class="p-3 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-emerald-50/70 hover:border-emerald-300 transition cursor-pointer flex items-start justify-between gap-2">
+                <div class="space-y-1 min-w-0">
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold border ${tMeta.badgeClass}">
+                      ${tMeta.icon} ${tMeta.label}
+                    </span>
+                    <span class="text-sm font-bold text-slate-900">${escapeHtml(item.crop)}</span>
+                  </div>
+                  ${item.memo ? `<p class="text-xs text-slate-600 leading-relaxed">${escapeHtml(item.memo)}</p>` : ''}
                 </div>
-                ${entry.memo ? `<p class="text-xs text-slate-600 leading-relaxed whitespace-pre-line">${escapeHTML(entry.memo)}</p>` : '<p class="text-[11px] text-slate-400">상세 메모 없음 (클릭하여 수정)</p>'}
+                <span class="text-[11px] font-semibold text-botanicalPrimary shrink-0 mt-0.5">수정 ›</span>
               </div>
-              <div class="flex items-center gap-1 shrink-0">
-                <button type="button" onclick="editEntryFromDetail('${entry.id}')"
-                  class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-[11px] font-semibold text-slate-700 cursor-pointer">
-                  수정
-                </button>
-                <button type="button" onclick="deleteEntryFromDetail('${entry.id}', '${dateISO}')"
-                  class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-[11px] font-semibold text-rose-600 cursor-pointer">
-                  삭제
-                </button>
-              </div>
-            </div>
-          `;
-        }).join('');
+            `;
+          }).join('');
+        }
+      }
+
+      if (newBtn) {
+        newBtn.onclick = () => {
+          closeDayDetailModal();
+          openDayModal(dateStr);
+        };
+      }
+
+      if (weatherEditBtn) {
+        weatherEditBtn.onclick = () => {
+          closeDayDetailModal();
+          openDayModal(dateStr);
+        };
       }
 
       modal.classList.remove('hidden');
@@ -1802,56 +1658,52 @@
       }
     }
 
-    function editEntryFromDetail(entryId) {
-      const entry = state.entries.find(e => e.id === entryId);
-      if (!entry) return;
-      closeDayDetailModal();
-      openDayModal(entry.date, entry);
-    }
-
-    function deleteEntryFromDetail(entryId, dateISO) {
-      state.entries = state.entries.filter(e => e.id !== entryId);
-      saveToStorage();
-      renderCalendar();
-      showToast('일지 기록이 삭제되었습니다.');
-      const remaining = state.entries.filter(e => e.date === dateISO);
-      const wObj = state.weatherByDate[dateISO];
-      if (remaining.length > 0 || wObj) {
-        openDayDetailModal(dateISO);
-      } else {
-        closeDayDetailModal();
-      }
-    }
-
     // =========================================================================
-    // 8. 새 일지 추가 / 수정 모달 (dayModal)
+    // 8. 일지 작성 · 수정 모달 (dayModal)
     // =========================================================================
     function openCustomDateModal() {
-      const today = new Date();
-      const defaultDate = (today.getFullYear() === state.selectedYear && today.getMonth() === state.currentMonth)
-        ? formatDateISO(today)
-        : `${state.selectedYear}-${String(state.currentMonth + 1).padStart(2, '0')}-01`;
-      openDayModal(defaultDate);
+      openDayModal(getTodayStr());
     }
 
-    function openDayModal(dateISO, editEntryObj = null) {
-      state.selectedModalDate = dateISO;
+    function openDayModal(dateStr, editEntryId = null) {
       const modal = document.getElementById('dayModal');
       if (!modal) return;
 
-      resetDiaryForm(dateISO);
+      state.selectedModalDate = dateStr || getTodayStr();
+      const dateInput = document.getElementById('entryDateInput');
+      if (dateInput) dateInput.value = state.selectedModalDate;
 
-      if (editEntryObj) {
-        document.getElementById('entryEditId').value = editEntryObj.id;
-        document.getElementById('formModeTitle').textContent = '✏️ 일지 기록 수정';
-        document.getElementById('diarySubmitBtn').textContent = '수정 내용 저장';
-        document.getElementById('cancelEditBtn').classList.remove('hidden');
-        document.getElementById('entryCropInput').value = editEntryObj.crop || '';
-        document.getElementById('entryMemoInput').value = editEntryObj.memo || '';
-        state.formSelectedTask = editEntryObj.task || 'sowing';
-        renderTaskRadioGroup();
-        handleCropInputChange();
+      updateDayModalHeader(state.selectedModalDate);
+      resetDiaryForm(false);
+
+      // 해당 날짜 기존 날씨 불러오기
+      const wObj = state.weatherByDate[state.selectedModalDate];
+      if (wObj) {
+        state.selectedWeather = wObj.weather || '';
+        const minInp = document.getElementById('entryMinTempInput');
+        const maxInp = document.getElementById('entryMaxTempInput');
+        if (minInp) minInp.value = wObj.minTemp !== undefined ? wObj.minTemp : '';
+        if (maxInp) maxInp.value = wObj.maxTemp !== undefined ? wObj.maxTemp : '';
       }
+      renderWeatherRadioGroup();
+
+      // 수정 모드인 경우 해당 일지 데이터 채우기
+      if (editEntryId) {
+        const target = state.entries.find((e) => e.id === editEntryId);
+        if (target) {
+          document.getElementById('entryEditId').value = target.id;
+          document.getElementById('formModeTitle').textContent = '✏️ 일지 수정하기';
+          document.getElementById('diarySubmitBtn').textContent = '수정 내용 저장';
+          document.getElementById('cancelEditBtn').classList.remove('hidden');
+
+          document.getElementById('entryCropInput').value = target.crop;
+          state.selectedTask = target.task;
+          document.getElementById('entryMemoInput').value = target.memo || '';
+        }
+      }
+
+      renderTaskRadioGroup();
+      renderCropSuggestions();
 
       modal.classList.remove('hidden');
       modal.classList.add('flex');
@@ -1865,137 +1717,141 @@
       }
     }
 
-    function handleModalDateChange(newDateISO) {
-      if (!newDateISO) return;
-      state.selectedModalDate = newDateISO;
-      updateModalDateHeader(newDateISO);
-      loadDateWeatherToForm(newDateISO);
-    }
+    function handleModalDateChange(newDateStr) {
+      if (!newDateStr) return;
+      state.selectedModalDate = newDateStr;
+      updateDayModalHeader(newDateStr);
 
-    function updateModalDateHeader(dateISO) {
-      document.getElementById('dayModalDateTitle').textContent = formatKoreanDateWithDay(dateISO);
-      const solarTerm = getSolarTermInfo(dateISO);
-      const badge = document.getElementById('dayModalSolarTermBadge');
-      if (solarTerm) {
-        badge.textContent = solarTerm;
-        badge.classList.remove('hidden');
-      } else {
-        badge.classList.add('hidden');
-      }
-    }
-
-    function loadDateWeatherToForm(dateISO) {
-      const wObj = state.weatherByDate[dateISO] || {};
-      state.formSelectedWeather = wObj.weather || '';
-      const minVal = wObj.minTemp !== undefined && wObj.minTemp !== null ? wObj.minTemp : '';
-      const maxVal = wObj.maxTemp !== undefined && wObj.maxTemp !== null ? wObj.maxTemp : (wObj.temp || '');
-      document.getElementById('entryMinTempInput').value = minVal;
-      document.getElementById('entryMaxTempInput').value = maxVal;
+      const wObj = state.weatherByDate[newDateStr];
+      state.selectedWeather = wObj ? (wObj.weather || '') : '';
+      const minInp = document.getElementById('entryMinTempInput');
+      const maxInp = document.getElementById('entryMaxTempInput');
+      if (minInp) minInp.value = wObj && wObj.minTemp !== undefined ? wObj.minTemp : '';
+      if (maxInp) maxInp.value = wObj && wObj.maxTemp !== undefined ? wObj.maxTemp : '';
       renderWeatherRadioGroup();
     }
 
-    function resetDiaryForm(dateISO = state.selectedModalDate) {
+    function updateDayModalHeader(dateStr) {
+      const titleEl = document.getElementById('dayModalDateTitle');
+      const termBadge = document.getElementById('dayModalSolarTermBadge');
+      if (titleEl) titleEl.textContent = formatKoreanDateWithDay(dateStr);
+
+      const term = getSolarTermName(dateStr);
+      if (termBadge) {
+        if (term) {
+          termBadge.textContent = `24절기 · ${term}`;
+          termBadge.classList.remove('hidden');
+        } else {
+          termBadge.classList.add('hidden');
+        }
+      }
+    }
+
+    function resetDiaryForm(keepWeather = true) {
       document.getElementById('entryEditId').value = '';
-      document.getElementById('entryDateInput').value = dateISO;
       document.getElementById('formModeTitle').textContent = '✍️ 새 일지 추가';
       document.getElementById('diarySubmitBtn').textContent = '일지 저장하기';
       document.getElementById('cancelEditBtn').classList.add('hidden');
       document.getElementById('entryCropInput').value = '';
       document.getElementById('entryMemoInput').value = '';
-      state.formSelectedTask = 'sowing';
+      state.selectedTask = '';
 
-      updateModalDateHeader(dateISO);
-      loadDateWeatherToForm(dateISO);
+      if (!keepWeather) {
+        state.selectedWeather = '';
+        const minInp = document.getElementById('entryMinTempInput');
+        const maxInp = document.getElementById('entryMaxTempInput');
+        if (minInp) minInp.value = '';
+        if (maxInp) maxInp.value = '';
+      }
       renderTaskRadioGroup();
-      renderExistingCropChips('');
+      renderCropSuggestions();
     }
 
     function renderWeatherRadioGroup() {
       const group = document.getElementById('weatherRadioGroup');
       if (!group) return;
-      group.innerHTML = Object.values(WEATHER_META).map(w => {
-        const active = state.formSelectedWeather === w.key;
-        const cls = active
-          ? 'bg-sky-600 text-white border-sky-600 font-bold shadow-2xs'
-          : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200 font-medium';
-        return `<button type="button" onclick="selectFormWeather('${w.key}')"
-          class="px-2.5 py-1.5 rounded-xl border text-xs transition cursor-pointer flex items-center gap-1 ${cls}">
-          <span>${w.icon}</span><span>${w.label}</span>
-        </button>`;
+      group.innerHTML = Object.entries(WEATHER_META).map(([key, meta]) => {
+        const active = state.selectedWeather === key;
+        return `
+          <button type="button" onclick="selectFormWeather('${key}')"
+            class="px-2.5 py-1.5 rounded-xl border text-xs transition cursor-pointer flex items-center gap-1 ${
+              active
+                ? `${meta.badgeClass} font-bold ring-2 ring-botanicalPrimary/30`
+                : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+            }">
+            <span>${meta.icon}</span>
+            <span>${meta.label}</span>
+          </button>
+        `;
       }).join('');
     }
 
     function selectFormWeather(key) {
-      state.formSelectedWeather = state.formSelectedWeather === key ? '' : key;
+      state.selectedWeather = state.selectedWeather === key ? '' : key;
       renderWeatherRadioGroup();
     }
 
     function clearFormWeather() {
-      state.formSelectedWeather = '';
-      document.getElementById('entryMinTempInput').value = '';
-      document.getElementById('entryMaxTempInput').value = '';
+      state.selectedWeather = '';
+      const minInp = document.getElementById('entryMinTempInput');
+      const maxInp = document.getElementById('entryMaxTempInput');
+      if (minInp) minInp.value = '';
+      if (maxInp) maxInp.value = '';
       renderWeatherRadioGroup();
     }
 
-    // 기온 숫자 & 소수점 & 영하(-) 처리
-    function sanitizeTempInput(inputEl) {
-      let val = inputEl.value.replace(/[^0-9.-]/g, '');
-      // '-'는 맨 앞에만 허용
-      if (val.indexOf('-') > 0) {
-        val = val.replace(/-/g, '');
+    function toggleTempSign(inputId) {
+      const el = document.getElementById(inputId);
+      if (!el) return;
+      const val = el.value.trim();
+      if (!val) {
+        el.value = '-';
+      } else if (val.startsWith('-')) {
+        el.value = val.slice(1);
+      } else {
+        el.value = '-' + val;
       }
-      // '.'은 최대 1개만 허용
-      const parts = val.split('.');
-      if (parts.length > 2) {
-        val = parts[0] + '.' + parts.slice(1).join('');
-      }
-      inputEl.value = val;
+      el.focus();
     }
 
-    function toggleTempSign(inputId) {
-      const inputEl = document.getElementById(inputId);
-      if (!inputEl) return;
-      const val = inputEl.value.trim();
-      if (!val) {
-        inputEl.value = '-';
-      } else if (val.startsWith('-')) {
-        inputEl.value = val.slice(1);
-      } else {
-        inputEl.value = '-' + val;
+    function sanitizeTempInput(el) {
+      let v = el.value.replace(/[^0-9.-]/g, '');
+      if (v.indexOf('-') > 0) {
+        v = v.replace(/-/g, '');
       }
-      inputEl.focus();
+      const parts = v.split('.');
+      if (parts.length > 2) {
+        v = parts[0] + '.' + parts.slice(1).join('');
+      }
+      el.value = v;
     }
 
     function renderTaskRadioGroup() {
       const group = document.getElementById('taskRadioGroup');
       if (!group) return;
-      group.innerHTML = TASK_ORDER.map(key => {
-        const t = TASK_META[key];
-        const active = state.formSelectedTask === key;
-        const cls = active
-          ? `${t.barBgClass} border-transparent font-bold shadow-2xs`
-          : `${t.badgeBg} ${t.badgeText} ${t.badgeBorder} font-medium opacity-85 hover:opacity-100`;
-        return `<button type="button" onclick="selectFormTask('${key}')"
-          class="py-2 px-1 rounded-xl border text-[11px] sm:text-xs transition cursor-pointer flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1 ${cls}">
-          <span>${t.icon}</span><span class="truncate">${t.label}</span>
-        </button>`;
+      group.innerHTML = TASK_ORDER.map((key) => {
+        const meta = TASK_META[key];
+        const active = state.selectedTask === key;
+        return `
+          <button type="button" onclick="selectFormTask('${key}')"
+            class="py-2 px-1 rounded-xl border text-[11px] sm:text-xs transition cursor-pointer flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1 ${
+              active
+                ? meta.btnActive
+                : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+            }">
+            <span>${meta.icon}</span>
+            <span class="truncate">${meta.label}</span>
+          </button>
+        `;
       }).join('');
     }
 
     function selectFormTask(key) {
-      state.formSelectedTask = key;
+      state.selectedTask = state.selectedTask === key ? '' : key;
       renderTaskRadioGroup();
     }
 
-    // 최근 입력 작물 5개 & 유사 작물 추천
-    function getAllUniqueCropsSorted() {
-      const set = new Set();
-      for (const e of state.entries) {
-        if (e.crop && e.crop.trim()) set.add(e.crop.trim());
-      }
-      return Array.from(set).sort((a, b) => a.localeCompare(b, 'ko'));
-    }
-
+    // 최근 입력 작물 5개 및 오타 포함 유사 작물 추천
     function getRecentCrops(limit = 5) {
       const seen = new Set();
       const recent = [];
@@ -2010,157 +1866,207 @@
       return recent;
     }
 
-    function handleCropInputChange() {
-      const rawVal = document.getElementById('entryCropInput').value;
-      // 쉼표 구분 시 마지막 입력 중인 토큰 추출
-      const segments = rawVal.split(',');
-      const currentToken = segments[segments.length - 1].trim();
-      renderExistingCropChips(currentToken);
+    function getAllUniqueCrops() {
+      const set = new Set();
+      for (const e of state.entries) {
+        if (e.crop && e.crop.trim()) set.add(e.crop.trim());
+      }
+      return Array.from(set).sort((a, b) => a.localeCompare(b, 'ko'));
     }
 
-    function renderExistingCropChips(queryToken) {
-      const container = document.getElementById('existingCropChips');
-      if (!container) return;
-
-      const allCrops = getAllUniqueCropsSorted();
-      if (allCrops.length === 0) {
-        container.innerHTML = '';
-        return;
+    function decomposeHangul(str) {
+      const CHO = ['ㄱ','ㄲ','ㄴ','ㄷ','ㄸ','ㄹ','ㅁ','ㅂ','ㅃ','ㅅ','ㅆ','ㅇ','ㅈ','ㅉ','ㅊ','ㅋ','ㅌ','ㅍ','ㅎ'];
+      const JUNG = ['ㅏ','ㅐ','ㅑ','ㅒ','ㅓ','ㅔ','ㅕ','ㅖ','ㅗ','ㅘ','ㅙ','ㅚ','ㅛ','ㅜ','ㅝ','ㅞ','ㅟ','ㅠ','ㅡ','ㅢ','ㅣ'];
+      const JONG = ['','ㄱ','ㄲ','ㄳ','ㄴ','ㄵ','ㄶ','ㄷ','ㄹ','ㄺ','ㄻ','ㄼ','ㄽ','ㄾ','ㄿ','ㅀ','ㅁ','ㅂ','ㅄ','ㅅ','ㅆ','ㅇ','ㅈ','ㅊ','ㅋ','ㅌ','ㅍ','ㅎ'];
+      let out = '';
+      for (let i = 0; i < str.length; i++) {
+        const code = str.charCodeAt(i);
+        if (code >= 0xAC00 && code <= 0xD7A3) {
+          const offset = code - 0xAC00;
+          const c = Math.floor(offset / 588);
+          const j = Math.floor((offset % 588) / 28);
+          const t = offset % 28;
+          out += CHO[c] + JUNG[j] + JONG[t];
+        } else {
+          out += str[i].toLowerCase();
+        }
       }
+      return out;
+    }
 
-      if (!queryToken) {
+    function levenshteinDistance(a, b) {
+      if (a.length === 0) return b.length;
+      if (b.length === 0) return a.length;
+      const matrix = Array.from({ length: a.length + 1 }, () => new Array(b.length + 1).fill(0));
+      for (let i = 0; i <= a.length; i++) matrix[i][0] = i;
+      for (let j = 0; j <= b.length; j++) matrix[0][j] = j;
+      for (let i = 1; i <= a.length; i++) {
+        for (let j = 1; j <= b.length; j++) {
+          const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+          matrix[i][j] = Math.min(
+            matrix[i - 1][j] + 1,
+            matrix[i][j - 1] + 1,
+            matrix[i - 1][j - 1] + cost
+          );
+        }
+      }
+      return matrix[a.length][b.length];
+    }
+
+    function handleCropInputChange() {
+      renderCropSuggestions();
+    }
+
+    function renderCropSuggestions() {
+      const container = document.getElementById('existingCropChips');
+      const inputEl = document.getElementById('entryCropInput');
+      if (!container || !inputEl) return;
+
+      const rawVal = inputEl.value;
+      const segments = rawVal.split(',');
+      const currentToken = segments[segments.length - 1].trim();
+
+      if (!currentToken) {
         const recent = getRecentCrops(5);
         if (recent.length === 0) {
-          container.innerHTML = '';
+          container.innerHTML = `<span class="text-[11px] text-slate-400">최근 입력된 작물이 없습니다.</span>`;
           return;
         }
         container.innerHTML = `
           <span class="text-[11px] font-semibold text-slate-500 mr-0.5">최근 입력:</span>
-          ${recent.map(crop => `
-            <button type="button" onclick="applyRecommendedCrop('${escapeHTML(crop)}')"
-              class="px-2.5 py-1 rounded-full bg-slate-100 hover:bg-emerald-100 text-slate-700 hover:text-emerald-900 text-xs font-medium transition cursor-pointer">
-              ${escapeHTML(crop)}
+          ${recent.map((crop) => `
+            <button type="button" onclick="applyCropSuggestion('${escapeHtml(crop)}')"
+              class="px-2.5 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-700 hover:bg-emerald-100 hover:text-botanicalPrimary border border-slate-200 transition cursor-pointer">
+              ${escapeHtml(crop)}
             </button>
           `).join('')}
         `;
       } else {
-        const similar = getSimilarCrops(queryToken, allCrops);
+        const allCrops = getAllUniqueCrops();
+        const tokenDecomp = decomposeHangul(currentToken);
+        const similar = allCrops.filter((crop) => {
+          if (crop === currentToken || crop.includes(currentToken) || currentToken.includes(crop)) return true;
+          const cropDecomp = decomposeHangul(crop);
+          if (cropDecomp.includes(tokenDecomp) || tokenDecomp.includes(cropDecomp)) return true;
+          const dist = levenshteinDistance(tokenDecomp, cropDecomp);
+          const maxLen = Math.max(tokenDecomp.length, cropDecomp.length);
+          return maxLen >= 2 && dist <= Math.max(1, Math.floor(maxLen * 0.35));
+        });
+
         if (similar.length === 0) {
-          container.innerHTML = '';
-          return;
+          container.innerHTML = `<span class="text-[11px] text-emerald-700 font-medium">✨ 새 작물 "${escapeHtml(currentToken)}"(으)로 등록됩니다.</span>`;
+        } else {
+          container.innerHTML = `
+            <span class="text-[11px] font-semibold text-botanicalPrimary mr-0.5">유사 작물 추천:</span>
+            ${similar.map((crop) => `
+              <button type="button" onclick="applyCropSuggestion('${escapeHtml(crop)}')"
+                class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-50 text-botanicalPrimary hover:bg-emerald-100 border border-emerald-200 transition cursor-pointer">
+                ${escapeHtml(crop)}
+              </button>
+            `).join('')}
+          `;
         }
-        container.innerHTML = `
-          <span class="text-[11px] font-semibold text-botanicalPrimary mr-0.5">유사 작물:</span>
-          ${similar.map(crop => `
-            <button type="button" onclick="applyRecommendedCrop('${escapeHTML(crop)}')"
-              class="px-2.5 py-1 rounded-full bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 text-xs font-semibold transition cursor-pointer">
-              ${escapeHTML(crop)}
-            </button>
-          `).join('')}
-        `;
       }
     }
 
-    function applyRecommendedCrop(cropName) {
-      const input = document.getElementById('entryCropInput');
-      if (!input) return;
-      const parts = input.value.split(',');
+    function applyCropSuggestion(cropName) {
+      const inputEl = document.getElementById('entryCropInput');
+      if (!inputEl) return;
+      const parts = inputEl.value.split(',');
       parts[parts.length - 1] = (parts.length > 1 ? ' ' : '') + cropName;
-      input.value = parts.join(',');
-      input.focus();
-      renderExistingCropChips('');
+      inputEl.value = parts.join(',');
+      renderCropSuggestions();
+      inputEl.focus();
     }
 
     function handleDiarySubmit(e) {
       e.preventDefault();
-      const dateISO = document.getElementById('entryDateInput').value;
-      if (!dateISO) {
-        showToast('날짜를 선택해 주세요.', 'error');
+      const dateStr = document.getElementById('entryDateInput').value;
+      if (!dateStr) {
+        showToast('날짜를 선택해 주세요.');
         return;
       }
 
       const editId = document.getElementById('entryEditId').value;
-      const rawCrop = document.getElementById('entryCropInput').value.trim();
-      const memo = document.getElementById('entryMemoInput').value.trim();
-      const task = state.formSelectedTask || 'sowing';
+      const minTempVal = document.getElementById('entryMinTempInput').value.trim();
+      const maxTempVal = document.getElementById('entryMaxTempInput').value.trim();
+      const cropRaw = document.getElementById('entryCropInput').value.trim();
+      const memoVal = document.getElementById('entryMemoInput').value.trim();
 
-      const weather = state.formSelectedWeather;
-      const minTemp = document.getElementById('entryMinTempInput').value.trim();
-      const maxTemp = document.getElementById('entryMaxTempInput').value.trim();
-
-      // 날짜별 날씨 저장
-      if (weather || minTemp !== '' || maxTemp !== '') {
-        state.weatherByDate[dateISO] = { weather, minTemp, maxTemp };
+      // 1) 날짜별 날씨·기온 저장 또는 삭제
+      if (state.selectedWeather || minTempVal !== '' || maxTempVal !== '') {
+        state.weatherByDate[dateStr] = {
+          weather: state.selectedWeather || '',
+          minTemp: minTempVal,
+          maxTemp: maxTempVal
+        };
       } else {
-        delete state.weatherByDate[dateISO];
+        delete state.weatherByDate[dateStr];
       }
 
-      // 작물 이름이 입력된 경우 쉼표(,) 기준으로 분리하여 저장
-      const cropNames = rawCrop
-        ? rawCrop.split(',').map(s => s.trim()).filter(Boolean)
+      // 2) 작물 입력 시 처리 (쉼표 다중 입력 지원)
+      const cropsList = cropRaw
+        ? cropRaw.split(',').map((s) => s.trim()).filter(Boolean)
         : [];
 
-      if (cropNames.length > 0) {
-        if (editId) {
-          const idx = state.entries.findIndex(item => item.id === editId);
-          if (idx !== -1) {
+      if (editId) {
+        const idx = state.entries.findIndex((item) => item.id === editId);
+        if (idx !== -1) {
+          if (cropsList.length === 0) {
+            state.entries.splice(idx, 1);
+          } else {
             state.entries[idx] = {
               ...state.entries[idx],
-              date: dateISO,
-              crop: cropNames[0],
-              task,
-              memo
+              date: dateStr,
+              crop: cropsList[0],
+              task: state.selectedTask || 'caring',
+              memo: memoVal
             };
-          }
-          // 수정 시 쉼표로 추가 작물을 더 적었다면 나머지는 신규 추가
-          for (let i = 1; i < cropNames.length; i++) {
-            state.entries.push({
-              id: generateId(),
-              date: dateISO,
-              crop: cropNames[i],
-              task,
-              memo
-            });
-          }
-        } else {
-          for (const crop of cropNames) {
-            state.entries.push({
-              id: generateId(),
-              date: dateISO,
-              crop,
-              task,
-              memo
-            });
+            for (let i = 1; i < cropsList.length; i++) {
+              state.entries.push({
+                id: 'entry_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+                date: dateStr,
+                crop: cropsList[i],
+                task: state.selectedTask || 'caring',
+                memo: memoVal
+              });
+            }
           }
         }
-      } else if (!weather && minTemp === '' && maxTemp === '' && !memo) {
-        showToast('날씨 또는 작물 이름을 입력해 주세요.', 'error');
-        return;
-      } else if (memo && cropNames.length === 0) {
-        // 작물 없이 메모만 적은 경우 '일반 메모'로 기록
-        if (editId) {
-          const idx = state.entries.findIndex(item => item.id === editId);
-          if (idx !== -1) {
-            state.entries[idx] = { ...state.entries[idx], date: dateISO, crop: '텃밭 메모', task, memo };
+        showToast('일지가 수정되었습니다.');
+      } else {
+        if (cropsList.length > 0) {
+          const taskToSave = state.selectedTask || 'caring';
+          for (const cName of cropsList) {
+            state.entries.push({
+              id: 'entry_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+              date: dateStr,
+              crop: cName,
+              task: taskToSave,
+              memo: memoVal
+            });
           }
+          showToast(cropsList.length > 1 ? `${cropsList.length}개 작물 일지가 저장되었습니다.` : '일지가 저장되었습니다.');
         } else {
-          state.entries.push({ id: generateId(), date: dateISO, crop: '텃밭 메모', task, memo });
+          showToast('날씨 및 기온 정보가 저장되었습니다.');
         }
       }
 
-      // 저장된 날짜의 연·월로 달력 포커스 이동
-      const [savedY, savedM] = dateISO.split('-').map(Number);
-      state.selectedYear = savedY;
-      state.currentMonth = savedM - 1;
-
+      const [y, m] = dateStr.split('-').map(Number);
+      state.currentYear = y;
+      state.currentMonth = m;
+      syncYearLabels();
       saveToStorage();
       closeDayModal();
-      refreshActiveView();
-      showToast(editId ? '일지가 수정되었습니다.' : '일지가 저장되었습니다.');
+
+      if (state.activeView === 'diary') renderCalendar();
+      else if (state.activeView === 'gantt') renderGanttChart();
+      else if (state.activeView === 'cropCompare') renderCropCompareView();
+      else if (state.activeView === 'list') renderAllList();
     }
 
     // =========================================================================
-    // 9. 연단위 재배차트 (간트차트) 렌더링
+    // 9. 연단위 재배차트 (Gantt Chart) 렌더링
     // =========================================================================
     function setGanttResolution(res) {
       state.ganttResolution = res;
@@ -2181,107 +2087,45 @@
     function getYearCrops(year) {
       const set = new Set();
       for (const e of state.entries) {
-        if (e.date && e.date.startsWith(String(year)) && e.crop && e.crop !== '텃밭 메모') {
-          set.add(e.crop.trim());
+        if (e.date && e.date.startsWith(`${year}-`) && e.crop) {
+          set.add(e.crop);
         }
       }
       return Array.from(set).sort((a, b) => a.localeCompare(b, 'ko'));
     }
 
-    function renderGanttFilterBars(yearCrops) {
-      const cropBar = document.getElementById('ganttCropFilterBar');
-      const taskBar = document.getElementById('ganttTaskFilterBar');
-      if (!cropBar || !taskBar) return;
-
-      const isAllCrops = state.ganttSelectedCrops === null || state.ganttSelectedCrops.size === yearCrops.length;
-      let cropHtml = `
-        <button type="button" onclick="resetGanttCropFilter()"
-          class="px-2.5 py-1 rounded-full text-xs border transition cursor-pointer ${isAllCrops ? 'bg-botanicalPrimary text-white border-botanicalPrimary font-bold' : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-50'}">
-          전체 (${yearCrops.length})
-        </button>
-      `;
-
-      cropHtml += yearCrops.map(crop => {
-        const selected = state.ganttSelectedCrops === null || state.ganttSelectedCrops.has(crop);
-        const cls = selected
-          ? 'bg-emerald-50 text-emerald-900 border-emerald-300 font-semibold'
-          : 'bg-white text-slate-400 border-slate-200 hover:text-slate-700';
-        return `<button type="button" onclick="toggleSingleGanttCrop('${escapeHTML(crop)}')"
-          class="px-2.5 py-1 rounded-full text-xs border transition cursor-pointer ${cls}">${escapeHTML(crop)}</button>`;
-      }).join('');
-
-      cropBar.innerHTML = cropHtml;
-
-      taskBar.innerHTML = TASK_ORDER.map(key => {
-        const t = TASK_META[key];
-        const active = state.ganttSelectedTasks.has(key);
-        const cls = active
-          ? `${t.badgeBg} ${t.badgeText} ${t.badgeBorder} font-bold`
-          : 'bg-white text-slate-400 border-slate-200';
-        return `<button type="button" onclick="toggleGanttTask('${key}')"
-          class="px-2.5 py-1 rounded-full text-xs border transition cursor-pointer flex items-center gap-1 ${cls}">
-          <span>${t.icon}</span><span>${t.label}</span>
-        </button>`;
-      }).join('');
-    }
-
-    function resetGanttCropFilter() {
-      state.ganttSelectedCrops = null;
-      renderGanttChart();
-    }
-
-    function toggleSingleGanttCrop(crop) {
-      const yearCrops = getYearCrops(state.selectedYear);
-      if (state.ganttSelectedCrops === null) {
-        state.ganttSelectedCrops = new Set([crop]);
-      } else if (state.ganttSelectedCrops.has(crop)) {
-        state.ganttSelectedCrops.delete(crop);
-        if (state.ganttSelectedCrops.size === 0) state.ganttSelectedCrops = null;
-      } else {
-        state.ganttSelectedCrops.add(crop);
-        if (state.ganttSelectedCrops.size === yearCrops.length) state.ganttSelectedCrops = null;
-      }
-      renderGanttChart();
-    }
-
-    function toggleGanttTask(key) {
-      if (state.ganttSelectedTasks.has(key)) {
-        if (state.ganttSelectedTasks.size > 1) state.ganttSelectedTasks.delete(key);
-      } else {
-        state.ganttSelectedTasks.add(key);
-      }
-      renderGanttChart();
-    }
-
-    function getDekadIndex(dateISO) {
-      const [, m, d] = dateISO.split('-').map(Number);
-      const sub = d <= 10 ? 0 : d <= 20 ? 1 : 2;
-      return (m - 1) * 3 + sub; // 0 ~ 35
+    function getBucketIndex(dateStr, res) {
+      const [, mStr, dStr] = dateStr.split('-');
+      const m = Number(mStr);
+      const d = Number(dStr);
+      if (res === 'month') return m - 1; // 0 ~ 11
+      const dekad = d <= 10 ? 0 : d <= 20 ? 1 : 2;
+      return (m - 1) * 3 + dekad; // 0 ~ 35
     }
 
     function renderGanttChart() {
-      syncYearLabels();
-      const year = state.selectedYear;
+      const year = state.currentYear;
       const yearCrops = getYearCrops(year);
+      const countBadge = document.getElementById('ganttCropCountBadge');
+      if (countBadge) countBadge.textContent = `${yearCrops.length}개 작물`;
+
+      // 필터 바 렌더링
       renderGanttFilterBars(yearCrops);
 
-      const filteredCrops = state.ganttSelectedCrops === null
+      const activeCrops = state.ganttSelectedCrops === null
         ? yearCrops
-        : yearCrops.filter(c => state.ganttSelectedCrops.has(c));
-
-      const countBadge = document.getElementById('ganttCropCountBadge');
-      if (countBadge) countBadge.textContent = `${filteredCrops.length}개 작물`;
+        : yearCrops.filter((c) => state.ganttSelectedCrops.includes(c));
 
       const desktopContainer = document.getElementById('ganttChartContainer');
       const mobileContainer = document.getElementById('mobileGanttAccordionContainer');
       if (!desktopContainer || !mobileContainer) return;
 
-      if (filteredCrops.length === 0) {
+      if (activeCrops.length === 0) {
         const emptyHtml = `
           <div class="p-10 text-center space-y-2">
             <div class="text-3xl">🌱</div>
-            <p class="text-sm font-bold text-slate-700">${year}년에 기록된 작물 일지가 없습니다.</p>
-            <p class="text-xs text-slate-500">다이어리에서 작물 일지를 작성하거나 상단의 [샘플 데이터 채우기]를 눌러보세요.</p>
+            <p class="text-sm font-bold text-slate-700">${year}년에 표시할 작물 재배 기록이 없습니다.</p>
+            <p class="text-xs text-slate-500">다이어리에서 일지를 작성하거나 상단 [샘플 데이터 채우기]를 눌러보세요.</p>
           </div>
         `;
         desktopContainer.innerHTML = emptyHtml;
@@ -2289,148 +2133,251 @@
         return;
       }
 
-      const yearEntries = state.entries.filter(e => e.date && e.date.startsWith(String(year)));
-      const isDekad = state.ganttResolution === 'dekad';
-      const colCount = isDekad ? 36 : 12;
+      const res = state.ganttResolution;
+      const bucketCount = res === 'month' ? 12 : 36;
+      const yearEntries = state.entries.filter((e) => e.date.startsWith(`${year}-`));
 
-      // 데스크톱 가로형 테이블
-      let theadHtml = `<thead><tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-600">
-        <th class="sticky left-0 z-10 bg-slate-50 py-2.5 px-4 text-left border-r border-slate-200 min-w-[120px]">작물명</th>`;
-
-      if (!isDekad) {
-        for (let m = 0; m < 12; m++) {
-          theadHtml += `<th class="py-2.5 px-1 text-center border-r border-slate-100 min-w-[56px]">${m + 1}월</th>`;
+      // 1) PC 가로형 테이블 렌더링
+      let headerCols = '';
+      if (res === 'month') {
+        for (let m = 1; m <= 12; m++) {
+          headerCols += `<th class="py-2.5 px-1 text-center text-xs font-bold text-slate-700 border-l border-slate-200 min-w-[64px]">${m}월</th>`;
         }
       } else {
-        for (let m = 0; m < 12; m++) {
-          theadHtml += `<th colspan="3" class="py-1.5 px-1 text-center border-r border-slate-200 bg-slate-100/70">${m + 1}월</th>`;
-        }
-        theadHtml += `</tr><tr class="bg-slate-50 border-b border-slate-200 text-[10px] text-slate-500">
-          <th class="sticky left-0 z-10 bg-slate-50 py-1 px-4 border-r border-slate-200"></th>`;
-        for (let m = 0; m < 12; m++) {
-          for (let s = 0; s < 3; s++) {
-            theadHtml += `<th class="py-1 px-0.5 text-center border-r border-slate-100 min-w-[22px]">${DEKAD_NAMES[s]}</th>`;
-          }
+        for (let m = 1; m <= 12; m++) {
+          headerCols += `<th colspan="3" class="py-2 px-1 text-center text-xs font-bold text-slate-700 border-l border-slate-200">${m}월</th>`;
         }
       }
-      theadHtml += `</tr></thead>`;
 
-      let tbodyHtml = `<tbody class="divide-y divide-slate-200">`;
-      let mobileHtml = '';
+      let rowsHtml = '';
+      for (const crop of activeCrops) {
+        const cropEntries = yearEntries.filter((e) => e.crop === crop && state.ganttSelectedTasks.includes(e.task));
+        const bucketMap = Array.from({ length: bucketCount }, () => []);
+        for (const entry of cropEntries) {
+          const idx = getBucketIndex(entry.date, res);
+          if (idx >= 0 && idx < bucketCount) bucketMap[idx].push(entry);
+        }
 
-      for (const crop of filteredCrops) {
-        const cropEntries = yearEntries.filter(e => e.crop === crop && state.ganttSelectedTasks.has(e.task));
-        const activeTasks = TASK_ORDER.filter(tKey => cropEntries.some(e => e.task === tKey));
-        const rowsToRender = activeTasks.length > 0 ? activeTasks : ['sowing'];
-
-        rowsToRender.forEach((taskKey, rIdx) => {
-          const tMeta = TASK_META[taskKey];
-          const taskEntries = cropEntries.filter(e => e.task === taskKey);
-
-          tbodyHtml += `<tr class="hover:bg-slate-50/70 transition">`;
-          if (rIdx === 0) {
-            tbodyHtml += `<td rowspan="${rowsToRender.length}" class="sticky left-0 z-10 bg-white py-2.5 px-4 font-bold text-xs sm:text-sm text-slate-900 border-r border-slate-200 align-top">
-              <div>${escapeHTML(crop)}</div>
-              <div class="text-[10px] font-normal text-slate-400 mt-0.5">총 ${cropEntries.length}건</div>
-            </td>`;
-          }
-
-          for (let col = 0; col < colCount; col++) {
-            const matched = taskEntries.filter(e => {
-              if (!isDekad) {
-                return parseInt(e.date.slice(5, 7), 10) - 1 === col;
-              }
-              return getDekadIndex(e.date) === col;
-            });
-
-            if (matched.length > 0) {
-              tbodyHtml += `<td onclick="openGanttDetailModal('${escapeHTML(crop)}', ${year}, ${col}, ${isDekad})"
-                class="p-1 border-r border-slate-100 cursor-pointer text-center">
-                <div class="h-6 rounded-md ${tMeta.barBgClass} text-[10px] font-bold flex items-center justify-center shadow-2xs hover:opacity-90 transition px-1 truncate">
-                  ${tMeta.icon}${!isDekad ? ` ${tMeta.label}` : ''}
+        let cells = '';
+        for (let i = 0; i < bucketCount; i++) {
+          const list = bucketMap[i];
+          const isMonthStart = res === 'month' || i % 3 === 0;
+          if (list.length === 0) {
+            cells += `<td class="p-1 ${isMonthStart ? 'border-l border-slate-200' : 'border-l border-slate-100'}"></td>`;
+          } else {
+            const uniqueTasks = Array.from(new Set(list.map((x) => x.task))).sort(
+              (a, b) => TASK_ORDER.indexOf(a) - TASK_ORDER.indexOf(b)
+            );
+            const bars = uniqueTasks.map((tKey) => {
+              const tMeta = TASK_META[tKey] || TASK_META.caring;
+              return `
+                <div class="h-4 rounded-sm text-white text-[10px] font-bold flex items-center justify-center px-1 truncate shadow-2xs"
+                  style="background-color:${tMeta.barColor};" title="${escapeHtml(crop)} - ${tMeta.label}">
+                  ${res === 'month' ? `${tMeta.icon} ${tMeta.label}` : tMeta.icon}
                 </div>
-              </td>`;
-            } else {
-              tbodyHtml += `<td class="p-1 border-r border-slate-100"></td>`;
-            }
-          }
-          tbodyHtml += `</tr>`;
-        });
+              `;
+            }).join('');
 
-        // 모바일 세로형 카드
-        mobileHtml += `
-          <div class="p-4 space-y-2.5">
-            <div class="flex items-center justify-between">
-              <span class="text-sm font-bold text-slate-900">🌿 ${escapeHTML(crop)}</span>
-              <span class="text-xs text-slate-500">기록 ${cropEntries.length}건</span>
-            </div>
-            <div class="space-y-1.5">
-              ${rowsToRender.map(taskKey => {
-                const tMeta = TASK_META[taskKey];
-                const taskEntries = cropEntries.filter(e => e.task === taskKey);
-                return `
-                  <div class="flex items-center gap-2">
-                    <span class="w-16 shrink-0 text-[11px] font-bold ${tMeta.badgeText}">${tMeta.icon} ${tMeta.label}</span>
-                    <div class="flex-1 grid grid-cols-12 gap-0.5 bg-slate-100 p-1 rounded-lg">
-                      ${Array.from({ length: 12 }, (_, m) => {
-                        const has = taskEntries.some(e => parseInt(e.date.slice(5, 7), 10) - 1 === m);
-                        return `<div onclick="${has ? `openGanttDetailModal('${escapeHTML(crop)}', ${year}, ${m}, false)` : ''}"
-                          class="h-4 rounded-xs text-[9px] flex items-center justify-center ${has ? `${tMeta.barBgClass} font-bold cursor-pointer` : 'text-slate-400'}">
-                          ${m + 1}
-                        </div>`;
-                      }).join('')}
-                    </div>
-                  </div>
-                `;
-              }).join('')}
-            </div>
-          </div>
+            cells += `
+              <td onclick="openGanttDetailModal('${escapeHtml(crop)}', ${year}, ${i}, '${res}')"
+                class="p-1 align-middle cursor-pointer hover:bg-emerald-50/70 transition ${isMonthStart ? 'border-l border-slate-200' : 'border-l border-slate-100'}">
+                <div class="space-y-0.5">${bars}</div>
+              </td>
+            `;
+          }
+        }
+
+        rowsHtml += `
+          <tr class="border-b border-slate-100 hover:bg-slate-50/60">
+            <td class="py-3 px-4 font-bold text-xs sm:text-sm text-slate-900 bg-white sticky left-0 z-10 border-r border-slate-200 whitespace-nowrap">
+              ${escapeHtml(crop)}
+            </td>
+            ${cells}
+          </tr>
         `;
       }
 
-      tbodyHtml += `</tbody>`;
-      desktopContainer.innerHTML = `<table class="w-full border-collapse">${theadHtml}${tbodyHtml}</table>`;
-      mobileContainer.innerHTML = mobileHtml;
+      desktopContainer.innerHTML = `
+        <table class="w-full border-collapse">
+          <thead>
+            <tr class="bg-slate-50 border-b border-slate-200">
+              <th class="py-2.5 px-4 text-left text-xs font-bold text-slate-700 sticky left-0 z-20 bg-slate-50 border-r border-slate-200 min-w-[110px]">
+                작물명
+              </th>
+              ${headerCols}
+            </tr>
+          </thead>
+          <tbody>
+            ${rowsHtml}
+          </tbody>
+        </table>
+      `;
+
+      // 2) 모바일·세로형 아코디언 카드 렌더링
+      mobileContainer.innerHTML = activeCrops.map((crop) => {
+        const cropEntries = yearEntries
+          .filter((e) => e.crop === crop && state.ganttSelectedTasks.includes(e.task))
+          .sort((a, b) => a.date.localeCompare(b.date));
+
+        const monthBars = Array.from({ length: 12 }, (_, mIdx) => {
+          const mEntries = cropEntries.filter((e) => Number(e.date.split('-')[1]) === mIdx + 1);
+          const topTask = mEntries.length > 0 ? mEntries[mEntries.length - 1].task : null;
+          const color = topTask && TASK_META[topTask] ? TASK_META[topTask].barColor : '#E2E8F0';
+          return `
+            <div class="flex-1 flex flex-col items-center gap-1">
+              <div class="w-full h-3 rounded-xs" style="background-color:${color};"></div>
+              <span class="text-[9px] text-slate-500">${mIdx + 1}</span>
+            </div>
+          `;
+        }).join('');
+
+        const detailList = cropEntries.map((e) => {
+          const tMeta = TASK_META[e.task] || TASK_META.caring;
+          return `
+            <div onclick="openDayModal('${e.date}', '${e.id}')"
+              class="flex items-center justify-between gap-2 py-1.5 px-2.5 rounded-lg bg-slate-50 hover:bg-emerald-50 text-xs cursor-pointer">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <span class="font-semibold text-slate-600 shrink-0">${e.date.slice(5)}</span>
+                <span class="px-1.5 py-0.5 rounded text-[10px] font-bold border ${tMeta.badgeClass} shrink-0">${tMeta.icon} ${tMeta.label}</span>
+                <span class="text-slate-700 truncate">${escapeHtml(e.memo || '')}</span>
+              </div>
+              <span class="text-slate-400 text-[11px] shrink-0">›</span>
+            </div>
+          `;
+        }).join('');
+
+        return `
+          <div class="p-4 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-sm font-bold text-slate-900">${escapeHtml(crop)}</span>
+              <span class="text-xs text-slate-500 font-medium">${cropEntries.length}건 기록</span>
+            </div>
+            <div class="flex items-center gap-1">${monthBars}</div>
+            ${detailList ? `<div class="space-y-1 pt-1">${detailList}</div>` : ''}
+          </div>
+        `;
+      }).join('');
     }
 
-    function openGanttDetailModal(crop, year, colIdx, isDekad) {
+    function renderGanttFilterBars(yearCrops) {
+      const cropBar = document.getElementById('ganttCropFilterBar');
+      const taskBar = document.getElementById('ganttTaskFilterBar');
+
+      if (cropBar) {
+        const isAll = state.ganttSelectedCrops === null;
+        let html = `
+          <button type="button" onclick="resetGanttCropFilter()"
+            class="px-2.5 py-1 rounded-full text-xs font-semibold border transition cursor-pointer ${
+              isAll ? 'bg-botanicalPrimary text-white border-botanicalPrimary' : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-50'
+            }">
+            전체 (${yearCrops.length})
+          </button>
+          <button type="button" onclick="openCropSelectModal('gantt')"
+            class="px-2.5 py-1 rounded-full text-xs font-semibold border border-emerald-300 bg-emerald-50 text-botanicalPrimary hover:bg-emerald-100 transition cursor-pointer">
+            🔍 작물 선택
+          </button>
+        `;
+        if (!isAll && state.ganttSelectedCrops.length > 0) {
+          html += state.ganttSelectedCrops.map((c) => `
+            <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-slate-800 text-white">
+              ${escapeHtml(c)}
+              <button type="button" onclick="removeGanttCropFilter('${escapeHtml(c)}')" class="hover:text-rose-300 cursor-pointer">✕</button>
+            </span>
+          `).join('');
+        }
+        cropBar.innerHTML = html;
+      }
+
+      if (taskBar) {
+        taskBar.innerHTML = TASK_ORDER.map((tKey) => {
+          const meta = TASK_META[tKey];
+          const active = state.ganttSelectedTasks.includes(tKey);
+          return `
+            <button type="button" onclick="toggleGanttTaskFilter('${tKey}')"
+              class="px-2.5 py-1 rounded-full text-xs font-semibold border transition cursor-pointer ${
+                active ? meta.badgeClass : 'bg-slate-50 text-slate-400 border-slate-200'
+              }">
+              ${meta.icon} ${meta.label}
+            </button>
+          `;
+        }).join('');
+      }
+    }
+
+    function resetGanttCropFilter() {
+      state.ganttSelectedCrops = null;
+      renderGanttChart();
+    }
+
+    function removeGanttCropFilter(crop) {
+      if (!state.ganttSelectedCrops) return;
+      state.ganttSelectedCrops = state.ganttSelectedCrops.filter((c) => c !== crop);
+      if (state.ganttSelectedCrops.length === 0) state.ganttSelectedCrops = null;
+      renderGanttChart();
+    }
+
+    function toggleGanttTaskFilter(tKey) {
+      if (state.ganttSelectedTasks.includes(tKey)) {
+        if (state.ganttSelectedTasks.length > 1) {
+          state.ganttSelectedTasks = state.ganttSelectedTasks.filter((t) => t !== tKey);
+        }
+      } else {
+        state.ganttSelectedTasks.push(tKey);
+      }
+      renderGanttChart();
+    }
+
+    function openGanttDetailModal(crop, year, bucketIdx, res) {
       const modal = document.getElementById('ganttDetailModal');
       if (!modal) return;
 
-      const monthIdx = isDekad ? Math.floor(colIdx / 3) : colIdx;
-      const dekadIdx = isDekad ? colIdx % 3 : null;
-      const periodLabel = isDekad ? `${year}년 ${monthIdx + 1}월 ${DEKAD_NAMES[dekadIdx]}순` : `${year}년 ${monthIdx + 1}월`;
+      let periodLabel = '';
+      let defaultDate = '';
+      let matched = [];
 
-      document.getElementById('ganttDetailBadge').textContent = `${crop} 상세 기록`;
+      if (res === 'month') {
+        const m = bucketIdx + 1;
+        periodLabel = `${year}년 ${m}월`;
+        defaultDate = formatDateStr(year, m, 15);
+        matched = state.entries.filter(
+          (e) => e.crop === crop && e.date.startsWith(`${year}-${String(m).padStart(2, '0')}-`)
+        );
+      } else {
+        const m = Math.floor(bucketIdx / 3) + 1;
+        const dekad = bucketIdx % 3;
+        const dekadNames = ['상순 (1~10일)', '중순 (11~20일)', '하순 (21일~말일)'];
+        const repDays = [5, 15, 25];
+        periodLabel = `${year}년 ${m}월 ${dekadNames[dekad]}`;
+        defaultDate = formatDateStr(year, m, repDays[dekad]);
+        matched = state.entries.filter(
+          (e) => e.crop === crop && e.date.startsWith(`${year}-`) && getBucketIndex(e.date, 'dekad') === bucketIdx
+        );
+      }
+
+      document.getElementById('ganttDetailBadge').textContent = crop;
       document.getElementById('ganttDetailTitle').textContent = `${crop} · ${periodLabel}`;
 
-      const matched = state.entries.filter(e => {
-        if (e.crop !== crop || !e.date.startsWith(String(year))) return false;
-        if (!isDekad) return parseInt(e.date.slice(5, 7), 10) - 1 === colIdx;
-        return getDekadIndex(e.date) === colIdx;
-      }).sort((a, b) => a.date.localeCompare(b.date));
-
       const body = document.getElementById('ganttDetailBody');
-      body.innerHTML = matched.map(entry => {
-        const tMeta = TASK_META[entry.task] || TASK_META.caring;
+      body.innerHTML = matched.sort((a, b) => a.date.localeCompare(b.date)).map((item) => {
+        const tMeta = TASK_META[item.task] || TASK_META.caring;
         return `
-          <div class="p-3 rounded-xl border border-slate-200 bg-slate-50/70 space-y-1">
+          <div onclick="closeGanttDetailModal(); openDayModal('${item.date}', '${item.id}')"
+            class="p-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-emerald-50 transition cursor-pointer space-y-1">
             <div class="flex items-center justify-between">
-              <span class="text-xs font-bold text-slate-800">${formatKoreanDateWithDay(entry.date)}</span>
-              <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold border ${tMeta.badgeBg} ${tMeta.badgeText} ${tMeta.badgeBorder}">
-                ${tMeta.icon} ${tMeta.label}
-              </span>
+              <span class="text-xs font-bold text-slate-700">${formatKoreanDateWithDay(item.date)}</span>
+              <span class="px-2 py-0.5 rounded-full text-[11px] font-bold border ${tMeta.badgeClass}">${tMeta.icon} ${tMeta.label}</span>
             </div>
-            ${entry.memo ? `<p class="text-xs text-slate-600 leading-relaxed">${escapeHTML(entry.memo)}</p>` : ''}
+            ${item.memo ? `<p class="text-xs text-slate-600">${escapeHtml(item.memo)}</p>` : ''}
           </div>
         `;
       }).join('');
 
-      const targetDate = `${year}-${String(monthIdx + 1).padStart(2, '0')}-${isDekad ? String(dekadIdx * 10 + 1).padStart(2, '0') : '01'}`;
       document.getElementById('ganttAddInPeriodBtn').onclick = () => {
         closeGanttDetailModal();
-        openDayModal(targetDate);
-        document.getElementById('entryCropInput').value = crop;
+        openDayModal(defaultDate);
+        const cropInp = document.getElementById('entryCropInput');
+        if (cropInp) cropInp.value = crop;
+        renderCropSuggestions();
       };
 
       modal.classList.remove('hidden');
@@ -2470,220 +2417,458 @@
 
     function setCompareGanttResolution(res) {
       state.compareGanttResolution = res;
-      const btnM = document.getElementById('compareRes-month');
-      const btnD = document.getElementById('compareRes-dekad');
-      if (btnM && btnD) {
+      const bM = document.getElementById('compareRes-month');
+      const bD = document.getElementById('compareRes-dekad');
+      if (bM && bD) {
         if (res === 'month') {
-          btnM.className = 'px-2.5 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-2xs transition cursor-pointer';
-          btnD.className = 'px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition cursor-pointer';
+          bM.className = 'px-2.5 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-2xs transition cursor-pointer';
+          bD.className = 'px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition cursor-pointer';
         } else {
-          btnD.className = 'px-2.5 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-2xs transition cursor-pointer';
-          btnM.className = 'px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition cursor-pointer';
+          bD.className = 'px-2.5 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-2xs transition cursor-pointer';
+          bM.className = 'px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition cursor-pointer';
         }
       }
       renderCropCompareView();
     }
 
+    function getAllRecordedYears() {
+      const set = new Set([state.currentYear]);
+      for (const e of state.entries) {
+        if (e.date) set.add(Number(e.date.split('-')[0]));
+      }
+      return Array.from(set).sort((a, b) => b - a);
+    }
+
     function renderCropCompareView() {
-      const allCrops = getAllUniqueCropsSorted().filter(c => c !== '텃밭 메모');
+      const allCrops = getAllUniqueCrops();
+      const allYears = getAllRecordedYears();
+
+      if (state.compareSelectedCrops.length === 0 && allCrops.length > 0) {
+        state.compareSelectedCrops = [allCrops[0]];
+      } else {
+        state.compareSelectedCrops = state.compareSelectedCrops.filter((c) => allCrops.includes(c));
+      }
+
+      if (state.compareSelectedYears.length === 0 && allYears.length > 0) {
+        state.compareSelectedYears = [...allYears];
+      }
+
+      const yearCountBadge = document.getElementById('compareYearCountBadge');
+      if (yearCountBadge) yearCountBadge.textContent = `${state.compareSelectedYears.length}개 연도 비교`;
+
+      // 상단 작물·연도 선택 바
       const cropBar = document.getElementById('compareCropSelectorBar');
+      if (cropBar) {
+        cropBar.innerHTML = `
+          <button type="button" onclick="openCropSelectModal('compare')"
+            class="px-2.5 py-1 rounded-full text-xs font-semibold border border-emerald-300 bg-emerald-50 text-botanicalPrimary hover:bg-emerald-100 transition cursor-pointer">
+            🔍 작물 선택
+          </button>
+          ${state.compareSelectedCrops.map((c) => `
+            <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-botanicalPrimary text-white">
+              ${escapeHtml(c)}
+              <button type="button" onclick="removeCompareCrop('${escapeHtml(c)}')" class="hover:text-emerald-200 cursor-pointer">✕</button>
+            </span>
+          `).join('')}
+        `;
+      }
+
       const yearBar = document.getElementById('compareYearSelectorBar');
+      if (yearBar) {
+        yearBar.innerHTML = `
+          <button type="button" onclick="openYearSelectModal()"
+            class="px-2.5 py-1 rounded-full text-xs font-semibold border border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100 transition cursor-pointer">
+            📅 연도 선택
+          </button>
+          ${state.compareSelectedYears.sort((a, b) => b - a).map((y) => `
+            <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-slate-800 text-white">
+              ${y}년
+              <button type="button" onclick="removeCompareYear(${y})" class="hover:text-slate-300 cursor-pointer">✕</button>
+            </span>
+          `).join('')}
+        `;
+      }
+
       const container = document.getElementById('cropCompareChartContainer');
-      const badge = document.getElementById('compareYearCountBadge');
-      if (!cropBar || !yearBar || !container) return;
+      if (!container) return;
 
-      if (allCrops.length === 0) {
-        cropBar.innerHTML = '<span class="text-xs text-slate-400">등록된 작물이 없습니다.</span>';
-        yearBar.innerHTML = '';
-        if (badge) badge.textContent = '0개 연도 비교';
-        container.innerHTML = `<div class="p-10 text-center text-xs sm:text-sm text-slate-500">다이어리에 작물 일지를 먼저 기록해 주세요.</div>`;
+      if (state.compareSelectedCrops.length === 0 || state.compareSelectedYears.length === 0) {
+        container.innerHTML = `
+          <div class="p-10 text-center space-y-2">
+            <div class="text-3xl">🌱</div>
+            <p class="text-sm font-bold text-slate-700">비교할 작물과 연도를 선택해 주세요.</p>
+          </div>
+        `;
         return;
       }
 
-      if (!state.compareSelectedCrop || !allCrops.includes(state.compareSelectedCrop)) {
-        state.compareSelectedCrop = allCrops[0];
-      }
-
-      cropBar.innerHTML = allCrops.map(crop => {
-        const active = crop === state.compareSelectedCrop;
-        const cls = active
-          ? 'bg-botanicalPrimary text-white border-botanicalPrimary font-bold shadow-2xs'
-          : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50 font-medium';
-        return `<button type="button" onclick="selectCompareCrop('${escapeHTML(crop)}')"
-          class="px-3 py-1 rounded-full text-xs border transition cursor-pointer">${escapeHTML(crop)}</button>`;
-      }).join('');
-
-      const cropEntries = state.entries.filter(e => e.crop === state.compareSelectedCrop);
-      const availableYears = Array.from(new Set(cropEntries.map(e => parseInt(e.date.slice(0, 4), 10))))
-        .filter(y => !isNaN(y))
-        .sort((a, b) => b - a);
-
-      if (state.compareSelectedYears.size === 0 && availableYears.length > 0) {
-        availableYears.forEach(y => state.compareSelectedYears.add(y));
-      }
-
-      const selectedYears = Array.from(state.compareSelectedYears).sort((a, b) => b - a);
-      if (badge) badge.textContent = `${selectedYears.length}개 연도 비교`;
-
-      yearBar.innerHTML = availableYears.map(y => {
-        const active = state.compareSelectedYears.has(y);
-        const cls = active
-          ? 'bg-emerald-100 text-emerald-900 border-emerald-300 font-bold'
-          : 'bg-white text-slate-500 border-slate-200 hover:bg-slate-50';
-        return `<button type="button" onclick="toggleCompareYear(${y})"
-          class="px-2.5 py-1 rounded-full text-xs border transition cursor-pointer">${y}년</button>`;
-      }).join('');
-
-      if (selectedYears.length === 0) {
-        container.innerHTML = `<div class="p-8 text-center text-xs text-slate-500">비교할 연도를 선택해 주세요.</div>`;
-        return;
-      }
+      const sortedYears = [...state.compareSelectedYears].sort((a, b) => b - a);
 
       if (state.compareViewMode === 'table') {
-        let rowsHtml = selectedYears.map(y => {
-          const yEntries = cropEntries.filter(e => e.date.startsWith(String(y))).sort((a, b) => a.date.localeCompare(b.date));
-          const sowingFirst = yEntries.find(e => e.task === 'sowing');
-          const germFirst = yEntries.find(e => e.task === 'germination');
-          const transFirst = yEntries.find(e => e.task === 'transplanting');
-          const harvestFirst = yEntries.find(e => e.task === 'harvesting');
+        let rowsHtml = '';
+        for (const crop of state.compareSelectedCrops) {
+          for (const yr of sortedYears) {
+            const list = state.entries
+              .filter((e) => e.crop === crop && e.date.startsWith(`${yr}-`))
+              .sort((a, b) => a.date.localeCompare(b.date));
 
-          const startDate = sowingFirst ? sowingFirst.date : (transFirst ? transFirst.date : null);
-          let daysToHarvest = '-';
-          if (startDate && harvestFirst) {
-            const diff = Math.round((new Date(harvestFirst.date) - new Date(startDate)) / (1000 * 60 * 60 * 24));
-            if (diff >= 0) daysToHarvest = `${diff}일`;
+            const firstSowing = list.find((e) => e.task === 'sowing');
+            const firstGerm = list.find((e) => e.task === 'germination');
+            const firstTrans = list.find((e) => e.task === 'transplanting');
+            const firstHarvest = list.find((e) => e.task === 'harvesting');
+
+            let daysToHarvest = '-';
+            const startRef = firstSowing || firstTrans;
+            if (startRef && firstHarvest) {
+              const d1 = new Date(startRef.date);
+              const d2 = new Date(firstHarvest.date);
+              const diff = Math.round((d2 - d1) / (1000 * 60 * 60 * 24));
+              if (diff >= 0) daysToHarvest = `${diff}일 (${firstSowing ? '파종' : '정식'}→수확)`;
+            }
+
+            rowsHtml += `
+              <tr class="border-b border-slate-100 hover:bg-slate-50/70 text-xs sm:text-sm">
+                <td class="py-3 px-4 font-bold text-slate-900 whitespace-nowrap">${escapeHtml(crop)}</td>
+                <td class="py-3 px-4 font-bold text-botanicalPrimary whitespace-nowrap">${yr}년</td>
+                <td class="py-3 px-4 whitespace-nowrap text-slate-700">${firstSowing ? firstSowing.date.slice(5) : '-'}</td>
+                <td class="py-3 px-4 whitespace-nowrap text-slate-700">${firstGerm ? firstGerm.date.slice(5) : '-'}</td>
+                <td class="py-3 px-4 whitespace-nowrap text-slate-700">${firstTrans ? firstTrans.date.slice(5) : '-'}</td>
+                <td class="py-3 px-4 whitespace-nowrap text-slate-700">${firstHarvest ? firstHarvest.date.slice(5) : '-'}</td>
+                <td class="py-3 px-4 whitespace-nowrap font-semibold text-amber-800">${daysToHarvest}</td>
+              </tr>
+            `;
           }
-
-          return `
-            <tr class="hover:bg-slate-50/70">
-              <td class="py-3 px-4 font-bold text-slate-900">${y}년</td>
-              <td class="py-3 px-4 text-xs text-slate-700">${sowingFirst ? sowingFirst.date.slice(5) : '-'}</td>
-              <td class="py-3 px-4 text-xs text-slate-700">${germFirst ? germFirst.date.slice(5) : '-'}</td>
-              <td class="py-3 px-4 text-xs text-slate-700">${transFirst ? transFirst.date.slice(5) : '-'}</td>
-              <td class="py-3 px-4 text-xs text-slate-700">${harvestFirst ? harvestFirst.date.slice(5) : '-'}</td>
-              <td class="py-3 px-4 text-xs font-bold text-botanicalPrimary">${daysToHarvest}</td>
-            </tr>
-          `;
-        }).join('');
+        }
 
         container.innerHTML = `
           <table class="w-full text-left border-collapse">
             <thead>
               <tr class="bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-600">
-                <th class="py-3 px-4">재배 연도</th>
-                <th class="py-3 px-4">🫘 최초 파종</th>
-                <th class="py-3 px-4">🌱 최초 발아</th>
-                <th class="py-3 px-4">🌿 최초 정식</th>
-                <th class="py-3 px-4">🧺 최초 수확</th>
-                <th class="py-3 px-4">⏱️ 수확 소요일</th>
+                <th class="py-3 px-4 whitespace-nowrap">작물명</th>
+                <th class="py-3 px-4 whitespace-nowrap">재배 연도</th>
+                <th class="py-3 px-4 whitespace-nowrap">🫘 최초 파종</th>
+                <th class="py-3 px-4 whitespace-nowrap">🌱 최초 발아</th>
+                <th class="py-3 px-4 whitespace-nowrap">🌿 최초 정식</th>
+                <th class="py-3 px-4 whitespace-nowrap">🧺 최초 수확</th>
+                <th class="py-3 px-4 whitespace-nowrap">⏱️ 수확 소요일수</th>
               </tr>
             </thead>
-            <tbody class="divide-y divide-slate-100 text-xs sm:text-sm">${rowsHtml}</tbody>
+            <tbody>${rowsHtml}</tbody>
           </table>
         `;
       } else {
-        const isDekad = state.compareGanttResolution === 'dekad';
-        const colCount = isDekad ? 36 : 12;
-        let thead = `<thead><tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-600">
-          <th class="sticky left-0 z-10 bg-slate-50 py-2.5 px-4 text-left border-r border-slate-200 min-w-[90px]">연도</th>`;
-        for (let m = 0; m < 12; m++) {
-          thead += isDekad
-            ? `<th colspan="3" class="py-2 px-1 text-center border-r border-slate-200">${m + 1}월</th>`
-            : `<th class="py-2 px-1 text-center border-r border-slate-100 min-w-[52px]">${m + 1}월</th>`;
-        }
-        thead += `</tr></thead>`;
+        const res = state.compareGanttResolution;
+        const bucketCount = res === 'month' ? 12 : 36;
 
-        let tbody = `<tbody class="divide-y divide-slate-200">`;
-        for (const y of selectedYears) {
-          const yEntries = cropEntries.filter(e => e.date.startsWith(String(y)));
-          tbody += `<tr><td class="sticky left-0 z-10 bg-white py-2.5 px-4 font-bold text-xs text-slate-900 border-r border-slate-200">${y}년</td>`;
-          for (let col = 0; col < colCount; col++) {
-            const matched = yEntries.filter(e => isDekad ? getDekadIndex(e.date) === col : parseInt(e.date.slice(5, 7), 10) - 1 === col);
-            if (matched.length > 0) {
-              const lastTask = matched[matched.length - 1].task;
-              const tMeta = TASK_META[lastTask] || TASK_META.caring;
-              tbody += `<td class="p-1 border-r border-slate-100"><div class="h-6 rounded-md ${tMeta.barBgClass} text-[10px] font-bold flex items-center justify-center">${tMeta.icon}</div></td>`;
-            } else {
-              tbody += `<td class="p-1 border-r border-slate-100"></td>`;
-            }
+        let headerCols = '';
+        if (res === 'month') {
+          for (let m = 1; m <= 12; m++) {
+            headerCols += `<th class="py-2.5 px-1 text-center text-xs font-bold text-slate-700 border-l border-slate-200 min-w-[60px]">${m}월</th>`;
           }
-          tbody += `</tr>`;
+        } else {
+          for (let m = 1; m <= 12; m++) {
+            headerCols += `<th colspan="3" class="py-2 px-1 text-center text-xs font-bold text-slate-700 border-l border-slate-200">${m}월</th>`;
+          }
         }
-        tbody += `</tbody>`;
-        container.innerHTML = `<table class="w-full border-collapse">${thead}${tbody}</table>`;
+
+        let rowsHtml = '';
+        for (const crop of state.compareSelectedCrops) {
+          for (const yr of sortedYears) {
+            const list = state.entries.filter((e) => e.crop === crop && e.date.startsWith(`${yr}-`));
+            const bucketMap = Array.from({ length: bucketCount }, () => []);
+            for (const item of list) {
+              const idx = getBucketIndex(item.date, res);
+              if (idx >= 0 && idx < bucketCount) bucketMap[idx].push(item);
+            }
+
+            let cells = '';
+            for (let i = 0; i < bucketCount; i++) {
+              const items = bucketMap[i];
+              const isMonthStart = res === 'month' || i % 3 === 0;
+              if (items.length === 0) {
+                cells += `<td class="p-1 ${isMonthStart ? 'border-l border-slate-200' : 'border-l border-slate-100'}"></td>`;
+              } else {
+                const uniqueTasks = Array.from(new Set(items.map((x) => x.task))).sort(
+                  (a, b) => TASK_ORDER.indexOf(a) - TASK_ORDER.indexOf(b)
+                );
+                const bars = uniqueTasks.map((tKey) => {
+                  const tMeta = TASK_META[tKey] || TASK_META.caring;
+                  return `
+                    <div class="h-4 rounded-sm text-white text-[10px] font-bold flex items-center justify-center px-1 truncate"
+                      style="background-color:${tMeta.barColor};">
+                      ${res === 'month' ? `${tMeta.icon} ${tMeta.label}` : tMeta.icon}
+                    </div>
+                  `;
+                }).join('');
+                cells += `<td class="p-1 align-middle ${isMonthStart ? 'border-l border-slate-200' : 'border-l border-slate-100'}"><div class="space-y-0.5">${bars}</div></td>`;
+              }
+            }
+
+            rowsHtml += `
+              <tr class="border-b border-slate-100 hover:bg-slate-50/60">
+                <td class="py-3 px-4 font-bold text-xs text-slate-900 bg-white sticky left-0 z-10 border-r border-slate-200 whitespace-nowrap">
+                  ${escapeHtml(crop)} <span class="text-botanicalPrimary">(${yr})</span>
+                </td>
+                ${cells}
+              </tr>
+            `;
+          }
+        }
+
+        container.innerHTML = `
+          <table class="w-full border-collapse">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200">
+                <th class="py-2.5 px-4 text-left text-xs font-bold text-slate-700 sticky left-0 z-20 bg-slate-50 border-r border-slate-200 min-w-[130px]">
+                  작물 (연도)
+                </th>
+                ${headerCols}
+              </tr>
+            </thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+        `;
       }
     }
 
-    function selectCompareCrop(crop) {
-      state.compareSelectedCrop = crop;
-      state.compareSelectedYears.clear();
+    function removeCompareCrop(crop) {
+      state.compareSelectedCrops = state.compareSelectedCrops.filter((c) => c !== crop);
       renderCropCompareView();
     }
 
-    function toggleCompareYear(year) {
-      if (state.compareSelectedYears.has(year)) {
-        if (state.compareSelectedYears.size > 1) state.compareSelectedYears.delete(year);
+    function removeCompareYear(yr) {
+      state.compareSelectedYears = state.compareSelectedYears.filter((y) => y !== yr);
+      renderCropCompareView();
+    }
+
+    // 작물 & 연도 다중 선택 모달
+    function openCropSelectModal(target) {
+      state.cropSelectTarget = target;
+      const allCrops = target === 'gantt' ? getYearCrops(state.currentYear) : getAllUniqueCrops();
+      if (target === 'gantt') {
+        state.tempModalCrops = state.ganttSelectedCrops === null ? [...allCrops] : [...state.ganttSelectedCrops];
       } else {
-        state.compareSelectedYears.add(year);
+        state.tempModalCrops = [...state.compareSelectedCrops];
       }
+      const searchInp = document.getElementById('cropSelectSearchInput');
+      if (searchInp) searchInp.value = '';
+      renderCropSelectModalList();
+      const modal = document.getElementById('cropMultiSelectModal');
+      if (modal) {
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+    }
+
+    function closeCropSelectModal() {
+      const modal = document.getElementById('cropMultiSelectModal');
+      if (modal) {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+    }
+
+    function renderCropSelectModalList() {
+      const listEl = document.getElementById('cropSelectModalList');
+      const countEl = document.getElementById('cropSelectCountLabel');
+      const keyword = (document.getElementById('cropSelectSearchInput')?.value || '').trim().toLowerCase();
+      if (!listEl) return;
+
+      const allCrops = state.cropSelectTarget === 'gantt' ? getYearCrops(state.currentYear) : getAllUniqueCrops();
+      const filtered = keyword ? allCrops.filter((c) => c.toLowerCase().includes(keyword)) : allCrops;
+
+      if (countEl) countEl.textContent = `${state.tempModalCrops.length}개 선택됨`;
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = `<p class="text-xs text-slate-400 py-4 w-full text-center">검색 결과가 없습니다.</p>`;
+        return;
+      }
+
+      listEl.innerHTML = filtered.map((crop) => {
+        const selected = state.tempModalCrops.includes(crop);
+        return `
+          <button type="button" onclick="toggleTempCrop('${escapeHtml(crop)}')"
+            class="px-3 py-1.5 rounded-full text-xs font-semibold border transition cursor-pointer ${
+              selected
+                ? 'bg-botanicalPrimary text-white border-botanicalPrimary shadow-2xs'
+                : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+            }">
+            ${selected ? '✓ ' : ''}${escapeHtml(crop)}
+          </button>
+        `;
+      }).join('');
+    }
+
+    function toggleTempCrop(crop) {
+      if (state.tempModalCrops.includes(crop)) {
+        state.tempModalCrops = state.tempModalCrops.filter((c) => c !== crop);
+      } else {
+        state.tempModalCrops.push(crop);
+      }
+      renderCropSelectModalList();
+    }
+
+    function toggleAllInCropSelectModal(selectAll) {
+      const allCrops = state.cropSelectTarget === 'gantt' ? getYearCrops(state.currentYear) : getAllUniqueCrops();
+      state.tempModalCrops = selectAll ? [...allCrops] : [];
+      renderCropSelectModalList();
+    }
+
+    function applyCropSelectModal() {
+      if (state.cropSelectTarget === 'gantt') {
+        const allCrops = getYearCrops(state.currentYear);
+        state.ganttSelectedCrops = state.tempModalCrops.length === allCrops.length ? null : [...state.tempModalCrops];
+        renderGanttChart();
+      } else {
+        state.compareSelectedCrops = [...state.tempModalCrops];
+        renderCropCompareView();
+      }
+      closeCropSelectModal();
+    }
+
+    function openYearSelectModal() {
+      state.tempModalYears = [...state.compareSelectedYears];
+      renderYearSelectModalList();
+      const modal = document.getElementById('yearMultiSelectModal');
+      if (modal) {
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+    }
+
+    function closeYearSelectModal() {
+      const modal = document.getElementById('yearMultiSelectModal');
+      if (modal) {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+    }
+
+    function renderYearSelectModalList() {
+      const listEl = document.getElementById('yearSelectModalList');
+      const countEl = document.getElementById('yearSelectCountLabel');
+      if (!listEl) return;
+
+      const years = Array.from(new Set([...getAllRecordedYears(), ...state.tempModalYears])).sort((a, b) => b - a);
+      if (countEl) countEl.textContent = `${state.tempModalYears.length}개 선택됨`;
+
+      listEl.innerHTML = years.map((yr) => {
+        const selected = state.tempModalYears.includes(yr);
+        return `
+          <button type="button" onclick="toggleTempYear(${yr})"
+            class="px-3.5 py-1.5 rounded-full text-xs font-semibold border transition cursor-pointer ${
+              selected
+                ? 'bg-slate-800 text-white border-slate-800 shadow-2xs'
+                : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+            }">
+            ${selected ? '✓ ' : ''}${yr}년
+          </button>
+        `;
+      }).join('');
+    }
+
+    function toggleTempYear(yr) {
+      if (state.tempModalYears.includes(yr)) {
+        state.tempModalYears = state.tempModalYears.filter((y) => y !== yr);
+      } else {
+        state.tempModalYears.push(yr);
+      }
+      renderYearSelectModalList();
+    }
+
+    function addCustomYearInModal() {
+      const inp = document.getElementById('yearSelectCustomInput');
+      if (!inp) return;
+      const yr = Number(inp.value);
+      if (yr >= 1900 && yr <= 2100) {
+        if (!state.tempModalYears.includes(yr)) state.tempModalYears.push(yr);
+        inp.value = '';
+        renderYearSelectModalList();
+      }
+    }
+
+    function toggleAllInYearSelectModal(selectAll) {
+      const years = Array.from(new Set([...getAllRecordedYears(), ...state.tempModalYears]));
+      state.tempModalYears = selectAll ? years : [];
+      renderYearSelectModalList();
+    }
+
+    function applyYearSelectModal() {
+      state.compareSelectedYears = [...state.tempModalYears];
       renderCropCompareView();
+      closeYearSelectModal();
     }
 
     // =========================================================================
-    // 11. 전체 일지 목록 렌더링
+    // 11. 전체 일지 목록 뷰
     // =========================================================================
     function renderAllList() {
       const tbody = document.getElementById('allEntriesTableBody');
       if (!tbody) return;
 
-      const weatherFilter = document.getElementById('listWeatherFilter')?.value || 'ALL';
-      const taskFilter = document.getElementById('listTaskFilter')?.value || 'ALL';
-      const searchQuery = (document.getElementById('listSearchInput')?.value || '').trim().toLowerCase();
+      const wFilter = document.getElementById('listWeatherFilter')?.value || 'ALL';
+      const tFilter = document.getElementById('listTaskFilter')?.value || 'ALL';
+      const search = (document.getElementById('listSearchInput')?.value || '').trim().toLowerCase();
 
-      const filtered = state.entries.filter(entry => {
-        if (taskFilter !== 'ALL' && entry.task !== taskFilter) return false;
-        if (weatherFilter !== 'ALL') {
-          const wObj = state.weatherByDate[entry.date];
-          if (!wObj || wObj.weather !== weatherFilter) return false;
-        }
-        if (searchQuery) {
-          const hay = `${entry.crop} ${entry.memo || ''} ${entry.date}`.toLowerCase();
-          if (!hay.includes(searchQuery)) return false;
-        }
-        return true;
-      }).sort((a, b) => b.date.localeCompare(a.date));
+      const filtered = state.entries
+        .filter((item) => {
+          const wObj = state.weatherByDate[item.date];
+          if (wFilter !== 'ALL' && (!wObj || wObj.weather !== wFilter)) return false;
+          if (tFilter !== 'ALL' && item.task !== tFilter) return false;
+          if (search) {
+            const hay = `${item.crop} ${item.memo || ''} ${item.date}`.toLowerCase();
+            if (!hay.includes(search)) return false;
+          }
+          return true;
+        })
+        .sort((a, b) => b.date.localeCompare(a.date));
 
       if (filtered.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="6" class="py-10 text-center text-xs sm:text-sm text-slate-500">조건에 맞는 일지 기록이 없습니다.</td></tr>`;
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="6" class="py-10 text-center text-xs sm:text-sm text-slate-400">
+              조건에 일치하는 일지 기록이 없습니다.
+            </td>
+          </tr>
+        `;
         return;
       }
 
-      tbody.innerHTML = filtered.map(entry => {
-        const tMeta = TASK_META[entry.task] || TASK_META.caring;
-        const solarTerm = getSolarTermInfo(entry.date);
-        const wDisplay = formatWeatherDisplay(state.weatherByDate[entry.date]);
+      tbody.innerHTML = filtered.map((item) => {
+        const tMeta = TASK_META[item.task] || TASK_META.caring;
+        const term = getSolarTermName(item.date);
+        const wObj = state.weatherByDate[item.date];
+        let weatherStr = '-';
+        if (wObj && (wObj.weather || wObj.minTemp !== '' || wObj.maxTemp !== '')) {
+          const wMeta = wObj.weather ? WEATHER_META[wObj.weather] : null;
+          const icon = wMeta ? `${wMeta.icon} ${wMeta.label}` : '';
+          const tParts = [];
+          if (wObj.minTemp !== undefined && wObj.minTemp !== '') tParts.push(`${wObj.minTemp}°`);
+          if (wObj.maxTemp !== undefined && wObj.maxTemp !== '') tParts.push(`${wObj.maxTemp}°`);
+          weatherStr = [icon, tParts.join('/')].filter(Boolean).join(' · ');
+        }
 
         return `
           <tr class="hover:bg-slate-50/80 transition">
             <td class="py-3 px-4 whitespace-nowrap">
-              <div class="font-bold text-slate-900 text-xs">${formatKoreanDateWithDay(entry.date)}</div>
-              ${solarTerm ? `<span class="text-[11px] font-bold text-teal-800">${solarTerm}</span>` : ''}
+              <div class="font-semibold text-slate-800">${formatKoreanDateWithDay(item.date)}</div>
+              ${term ? `<span class="text-[11px] font-bold text-teal-700">${term}</span>` : ''}
             </td>
-            <td class="py-3 px-4 whitespace-nowrap text-xs text-slate-600">${escapeHTML(wDisplay || '-')}</td>
-            <td class="py-3 px-4 whitespace-nowrap font-bold text-slate-900 text-xs sm:text-sm">${escapeHTML(entry.crop)}</td>
+            <td class="py-3 px-4 whitespace-nowrap text-xs text-slate-600">${escapeHtml(weatherStr)}</td>
+            <td class="py-3 px-4 whitespace-nowrap font-bold text-slate-900">${escapeHtml(item.crop)}</td>
             <td class="py-3 px-4 whitespace-nowrap">
-              <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold border ${tMeta.badgeBg} ${tMeta.badgeText} ${tMeta.badgeBorder}">
+              <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold border ${tMeta.badgeClass}">
                 ${tMeta.icon} ${tMeta.label}
               </span>
             </td>
-            <td class="py-3 px-4 text-xs text-slate-600 max-w-xs truncate">${escapeHTML(entry.memo || '-')}</td>
-            <td class="py-3 px-4 whitespace-nowrap text-right space-x-1">
-              <button type="button" onclick="editEntryFromList('${entry.id}')"
-                class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700 cursor-pointer">
+            <td class="py-3 px-4 text-xs text-slate-600 max-w-md">${escapeHtml(item.memo || '-')}</td>
+            <td class="py-3 px-4 whitespace-nowrap text-right space-x-1.5">
+              <button type="button" onclick="openDayModal('${item.date}', '${item.id}')"
+                class="px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer">
                 수정
               </button>
-              <button type="button" onclick="deleteEntryFromList('${entry.id}')"
-                class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-xs font-semibold text-rose-600 cursor-pointer">
+              <button type="button" onclick="deleteEntry('${item.id}')"
+                class="px-2.5 py-1 rounded-lg border border-rose-200 bg-rose-50 text-xs font-semibold text-rose-700 hover:bg-rose-100 cursor-pointer">
                 삭제
               </button>
             </td>
@@ -2692,51 +2877,55 @@
       }).join('');
     }
 
-    function editEntryFromList(id) {
-      const entry = state.entries.find(e => e.id === id);
-      if (!entry) return;
-      openDayModal(entry.date, entry);
-    }
-
-    function deleteEntryFromList(id) {
-      state.entries = state.entries.filter(e => e.id !== id);
+    function deleteEntry(id) {
+      state.entries = state.entries.filter((e) => e.id !== id);
       saveToStorage();
       renderAllList();
-      showToast('일지 기록이 삭제되었습니다.');
+      showToast('일지가 삭제되었습니다.');
     }
 
     // =========================================================================
-    // 12. 샘플 데이터 · 초기화 · CSV / JSON 백업 및 복원
+    // 12. 샘플 데이터, 전체 초기화, CSV / JSON 내보내기·불러오기
     // =========================================================================
     function openConfirmModal(type) {
       state.confirmActionType = type;
       const modal = document.getElementById('confirmModal');
-      if (!modal) return;
+      const iconEl = document.getElementById('confirmIcon');
+      const titleEl = document.getElementById('confirmTitle');
+      const msgEl = document.getElementById('confirmMessage');
+      const btnEl = document.getElementById('confirmActionBtn');
 
       if (type === 'sample') {
-        document.getElementById('confirmIcon').textContent = '🌱';
-        document.getElementById('confirmTitle').textContent = '샘플 데이터 채우기';
-        document.getElementById('confirmMessage').textContent = `${state.selectedYear}년 기준 대표 텃밭 작물(감자, 고추, 방울토마토, 상추, 배추)의 파종·발아·정식·돌보기·수확 샘플 기록을 추가할까요?`;
-        document.getElementById('confirmActionBtn').onclick = () => {
+        iconEl.textContent = '🌱';
+        titleEl.textContent = '샘플 데이터 채우기';
+        msgEl.textContent = '올해 재배 예시 일지(감자, 고추, 방울토마토, 상추 등)를 추가합니다. 기존 기록은 유지됩니다.';
+        btnEl.textContent = '샘플 채우기';
+        btnEl.onclick = () => {
           fillSampleData();
           closeConfirmModal();
         };
       } else if (type === 'clear') {
-        document.getElementById('confirmIcon').textContent = '🧹';
-        document.getElementById('confirmTitle').textContent = '전체 데이터 초기화';
-        document.getElementById('confirmMessage').textContent = '저장된 모든 일지와 날씨 기록이 삭제됩니다. 계속하시겠습니까?';
-        document.getElementById('confirmActionBtn').onclick = () => {
+        iconEl.textContent = '⚠️';
+        titleEl.textContent = '전체 데이터 초기화';
+        msgEl.textContent = '저장된 모든 일지와 날씨 기록이 삭제됩니다. 계속하시겠습니까?';
+        btnEl.textContent = '모두 삭제';
+        btnEl.onclick = () => {
           state.entries = [];
           state.weatherByDate = {};
           saveToStorage();
-          refreshActiveView();
+          if (state.activeView === 'diary') renderCalendar();
+          else if (state.activeView === 'gantt') renderGanttChart();
+          else if (state.activeView === 'cropCompare') renderCropCompareView();
+          else renderAllList();
           closeConfirmModal();
           showToast('모든 데이터가 초기화되었습니다.');
         };
       }
 
-      modal.classList.remove('hidden');
-      modal.classList.add('flex');
+      if (modal) {
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
     }
 
     function closeConfirmModal() {
@@ -2748,71 +2937,73 @@
     }
 
     function fillSampleData() {
-      const y = state.selectedYear;
+      const y = state.currentYear;
       const samples = [
-        { date: `${y}-03-15`, crop: '감자', task: 'sowing', memo: '씨감자 눈 자르기 후 재 묻혀 심기 완료' },
-        { date: `${y}-03-28`, crop: '상추', task: 'sowing', memo: '적치마상추 씨앗 줄뿌림 파종' },
-        { date: `${y}-04-06`, crop: '상추', task: 'germination', memo: '떡잎이 고르게 올라옴' },
-        { date: `${y}-04-12`, crop: '감자', task: 'germination', memo: '감자 싹이 흙을 뚫고 올라옴' },
-        { date: `${y}-05-03`, crop: '고추', task: 'transplanting', memo: '풋고추·청양고추 모종 40cm 간격 정식 및 지주대 설치' },
-        { date: `${y}-05-03`, crop: '방울토마토', task: 'transplanting', memo: '대추방울토마토 모종 정식 후 듬뿍 관수' },
-        { date: `${y}-05-15`, crop: '상추', task: 'harvesting', memo: '첫 겉잎 수확 시작' },
-        { date: `${y}-06-18`, crop: '감자', task: 'harvesting', memo: '하지 무렵 감자 첫 수확, 알이 굵고 실함' },
-        { date: `${y}-07-10`, crop: '방울토마토', task: 'harvesting', memo: '붉게 익은 방울토마토 한 바구니 수확' },
-        { date: `${y}-07-22`, crop: '고추', task: 'harvesting', memo: '첫 물고추 수확 및 웃거름 주기' },
-        { date: `${y}-08-25`, crop: '배추', task: 'transplanting', memo: '김장용 가을배추 모종 정식 및 한랭사 설치' },
-        { date: `${y}-11-12`, crop: '배추', task: 'harvesting', memo: '속이 꽉 찬 김장배추 수확 완료' }
+        { date: `${y}-03-15`, crop: '감자', task: 'sowing', memo: '수미 씨감자 눈 자르기 후 재 묻혀 파종 완료' },
+        { date: `${y}-04-02`, crop: '감자', task: 'germination', memo: '비닐 뚫고 튼튼한 감자 새싹 올라옴' },
+        { date: `${y}-04-10`, crop: '상추', task: 'sowing', memo: '적치마상추 씨앗 줄뿌림 및 충분한 관수' },
+        { date: `${y}-04-18`, crop: '상추', task: 'germination', memo: '떡잎 고르게 발아 확인' },
+        { date: `${y}-05-03`, crop: '고추', task: 'transplanting', memo: '풋고추·청양고추 모종 45cm 간격 정식 및 지주대 설치' },
+        { date: `${y}-05-03`, crop: '방울토마토', task: 'transplanting', memo: '대추방울토마토 정식 후 곁순 정리 방법 확인' },
+        { date: `${y}-05-20`, crop: '상추', task: 'harvesting', memo: '겉잎 위주로 첫 수확' },
+        { date: `${y}-06-15`, crop: '감자', task: 'harvesting', memo: '하지 무렵 씨알 굵은 감자 수확 완료' },
+        { date: `${y}-06-25`, crop: '방울토마토', task: 'harvesting', memo: '첫 화방 빨갛게 익은 방울토마토 수확 시작' },
+        { date: `${y}-07-10`, crop: '고추', task: 'harvesting', memo: '첫 물고추 수확 및 웃거름 추비' }
       ];
 
       for (const s of samples) {
-        state.entries.push({ id: generateId(), ...s });
+        state.entries.push({
+          id: 'sample_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+          ...s
+        });
       }
       state.weatherByDate[`${y}-05-03`] = { weather: 'sunny', minTemp: '11', maxTemp: '23' };
-      state.weatherByDate[`${y}-06-18`] = { weather: 'sunny', minTemp: '17', maxTemp: '27' };
-
       saveToStorage();
-      refreshActiveView();
-      showToast(`${y}년 샘플 데이터가 추가되었습니다.`);
+
+      if (state.activeView === 'diary') renderCalendar();
+      else if (state.activeView === 'gantt') renderGanttChart();
+      else if (state.activeView === 'cropCompare') renderCropCompareView();
+      else renderAllList();
+
+      showToast('샘플 재배 일지가 추가되었습니다.');
     }
 
     function exportCSV() {
-      if (state.entries.length === 0) {
-        showToast('내보낼 일지 데이터가 없습니다.', 'error');
-        return;
-      }
-      const header = ['날짜', '날씨', '최저기온', '최고기온', '작물', '작업', '상세내용'];
-      const rows = state.entries.map(e => {
-        const w = state.weatherByDate[e.date] || {};
-        const wLabel = w.weather && WEATHER_META[w.weather] ? WEATHER_META[w.weather].label : '';
-        const tLabel = TASK_META[e.task] ? TASK_META[e.task].label : e.task;
-        return [e.date, wLabel, w.minTemp || '', w.maxTemp || '', e.crop, tLabel, (e.memo || '').replace(/\n/g, ' ')]
-          .map(v => `"${String(v).replace(/"/g, '""')}"`)
-          .join(',');
-      });
+      const headers = ['날짜', '날씨', '최저기온', '최고기온', '작물', '작업', '메모'];
+      const rows = state.entries
+        .slice()
+        .sort((a, b) => a.date.localeCompare(b.date))
+        .map((e) => {
+          const w = state.weatherByDate[e.date] || {};
+          const wLabel = w.weather && WEATHER_META[w.weather] ? WEATHER_META[w.weather].label : '';
+          const tLabel = TASK_META[e.task] ? TASK_META[e.task].label : e.task;
+          return [e.date, wLabel, w.minTemp || '', w.maxTemp || '', e.crop, tLabel, (e.memo || '').replace(/"/g, '""')]
+            .map((v) => `"${v}"`)
+            .join(',');
+        });
 
-      const csvContent = '\uFEFF' + [header.join(','), ...rows].join('\n');
+      const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\n');
       const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `텃밭일지_${formatDateISO(new Date())}.csv`;
+      a.download = `텃밭일지_${state.currentYear}.csv`;
       a.click();
       URL.revokeObjectURL(url);
-      showToast('CSV 파일이 다운로드되었습니다.');
+      showToast('CSV 파일로 내보냈습니다.');
     }
 
     function exportJSON() {
-      const payload = {
-        version: 1,
-        exportedAt: new Date().toISOString(),
+      const data = {
         entries: state.entries,
-        weatherByDate: state.weatherByDate
+        weatherByDate: state.weatherByDate,
+        exportedAt: new Date().toISOString()
       };
-      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `텃밭일지_백업_${formatDateISO(new Date())}.json`;
+      a.download = `텃밭일지_백업_${getTodayStr()}.json`;
       a.click();
       URL.revokeObjectURL(url);
       showToast('JSON 백업 파일이 저장되었습니다.');
@@ -2825,15 +3016,18 @@
       reader.onload = (e) => {
         try {
           const parsed = JSON.parse(e.target.result);
-          if (Array.isArray(parsed.entries)) state.entries = parsed.entries;
-          if (parsed.weatherByDate && typeof parsed.weatherByDate === 'object') {
-            state.weatherByDate = parsed.weatherByDate;
+          if (Array.isArray(parsed.entries)) {
+            state.entries = parsed.entries;
+            state.weatherByDate = parsed.weatherByDate || {};
+            saveToStorage();
+            if (state.activeView === 'diary') renderCalendar();
+            else if (state.activeView === 'gantt') renderGanttChart();
+            else if (state.activeView === 'cropCompare') renderCropCompareView();
+            else renderAllList();
+            showToast('백업 데이터를 성공적으로 불러왔습니다.');
           }
-          saveToStorage();
-          refreshActiveView();
-          showToast('백업 데이터를 성공적으로 불러왔습니다.');
         } catch (err) {
-          showToast('올바른 JSON 백업 파일이 아닙니다.', 'error');
+          showToast('올바른 JSON 백업 파일이 아닙니다.');
         }
         event.target.value = '';
       };
@@ -2841,126 +3035,70 @@
     }
 
     // =========================================================================
-    // 13. 구글 드라이브 실시간 클라우드 자동 동기화 (무음 자동 연장 포함)
+    // 13. 구글 드라이브 연동 및 실시간 클라우드 동기화
     // =========================================================================
-    let gdriveTokenClient = null;
+    let tokenClient = null;
+    let pendingAuthCallback = null;
+
+    function isGoogleTokenValid() {
+      return Boolean(state.gdriveAccessToken && state.gdriveTokenExpiry > Date.now() + 30000);
+    }
 
     function initGoogleDriveClient() {
       updateGoogleDriveUI();
+      const clientInp = document.getElementById('gdriveClientIdInput');
+      if (clientInp) clientInp.value = state.gdriveClientId || DEFAULT_GOOGLE_CLIENT_ID;
+      const originDisp = document.getElementById('currentOriginDisplay');
+      if (originDisp) originDisp.textContent = window.location.origin;
+
       if (window.google && google.accounts && google.accounts.oauth2) {
         setupTokenClient();
       } else {
-        window.addEventListener('load', () => {
-          if (window.google && google.accounts && google.accounts.oauth2) {
-            setupTokenClient();
-          }
-        });
+        setTimeout(() => {
+          if (window.google && google.accounts && google.accounts.oauth2) setupTokenClient();
+        }, 1200);
       }
     }
 
     function setupTokenClient() {
-      if (!state.gdriveClientId) return;
-      try {
-        gdriveTokenClient = google.accounts.oauth2.initTokenClient({
-          client_id: state.gdriveClientId,
-          scope: GDRIVE_SCOPE,
-          callback: async (tokenResponse) => {
-            if (tokenResponse && tokenResponse.access_token) {
-              state.gdriveAccessToken = tokenResponse.access_token;
-              const expiresIn = Number(tokenResponse.expires_in) || 3500;
-              state.gdriveTokenExpiresAt = Date.now() + expiresIn * 1000;
-              await fetchGoogleUserEmail();
-              saveGDriveMeta();
-              updateGoogleDriveUI();
-              await syncWithGoogleDrive(false);
+      const cid = (state.gdriveClientId || DEFAULT_GOOGLE_CLIENT_ID).trim();
+      if (!cid || !window.google?.accounts?.oauth2) return;
+
+      tokenClient = google.accounts.oauth2.initTokenClient({
+        client_id: cid,
+        scope: GDRIVE_SCOPE,
+        callback: async (tokenResponse) => {
+          if (tokenResponse && tokenResponse.access_token) {
+            state.gdriveAccessToken = tokenResponse.access_token;
+            const expiresInSec = Number(tokenResponse.expires_in || 3500);
+            state.gdriveTokenExpiry = Date.now() + expiresInSec * 1000;
+            localStorage.setItem('gdrive_access_token', state.gdriveAccessToken);
+            localStorage.setItem('gdrive_token_expiry', String(state.gdriveTokenExpiry));
+
+            await fetchGoogleUserEmail();
+            updateGoogleDriveUI();
+
+            if (pendingAuthCallback) {
+              const cb = pendingAuthCallback;
+              pendingAuthCallback = null;
+              cb();
+            } else {
+              await syncWithGoogleDrive(true);
             }
           }
-        });
-      } catch (err) {
-        console.error('Google OAuth 초기화 실패:', err);
-      }
-    }
-
-    function isGoogleTokenValid() {
-      return Boolean(state.gdriveAccessToken && Date.now() < state.gdriveTokenExpiresAt - 60000);
-    }
-
-    // 1시간 만료 시 백그라운드 무음 자동 연장
-    function silentRefreshGoogleToken() {
-      if (!state.gdriveUserEmail || !gdriveTokenClient) return;
-      if (isGoogleTokenValid()) return;
-      try {
-        gdriveTokenClient.requestAccessToken({
-          prompt: 'none',
-          login_hint: state.gdriveUserEmail
-        });
-      } catch (e) {
-        console.warn('무음 토큰 갱신 대기:', e);
-      }
-    }
-
-    function openGoogleDriveModal() {
-      const modal = document.getElementById('googleDriveModal');
-      if (!modal) return;
-      document.getElementById('gdriveClientIdInput').value = state.gdriveClientId || '';
-      document.getElementById('currentOriginDisplay').textContent = window.location.origin;
-      updateGoogleDriveUI();
-      modal.classList.remove('hidden');
-      modal.classList.add('flex');
-    }
-
-    function closeGoogleDriveModal() {
-      const modal = document.getElementById('googleDriveModal');
-      if (modal) {
-        modal.classList.add('hidden');
-        modal.classList.remove('flex');
-      }
-    }
-
-    function saveGoogleClientId() {
-      const val = document.getElementById('gdriveClientIdInput').value.trim();
-      if (!val) {
-        showToast('클라이언트 ID를 입력해 주세요.', 'error');
-        return;
-      }
-      state.gdriveClientId = val;
-      localStorage.setItem(GDRIVE_CLIENT_ID_KEY, val);
-      setupTokenClient();
-      showToast('클라이언트 ID가 저장되었습니다.');
-    }
-
-    function copyCurrentOrigin() {
-      const origin = window.location.origin;
-      const temp = document.createElement('textarea');
-      temp.value = origin;
-      document.body.appendChild(temp);
-      temp.select();
-      document.execCommand('copy');
-      document.body.removeChild(temp);
-      showToast(`현재 주소(${origin})가 복사되었습니다.`);
-    }
-
-    function connectGoogleDrive() {
-      if (!gdriveTokenClient) setupTokenClient();
-      if (!gdriveTokenClient) {
-        showToast('Google 인증 라이브러리를 불러오는 중입니다. 잠시 후 다시 눌러주세요.', 'error');
-        return;
-      }
-      gdriveTokenClient.requestAccessToken({
-        prompt: state.gdriveUserEmail ? '' : 'consent',
-        login_hint: state.gdriveUserEmail || undefined
+        }
       });
     }
 
-    function disconnectGoogleDrive() {
-      state.gdriveAccessToken = '';
-      state.gdriveTokenExpiresAt = 0;
-      state.gdriveUserEmail = '';
-      state.gdriveFileId = '';
-      state.gdriveLastSync = '';
-      localStorage.removeItem(GDRIVE_META_KEY);
-      updateGoogleDriveUI();
-      showToast('구글 드라이브 연동이 해제되었습니다.');
+    function silentRefreshGoogleToken(onSuccess = null) {
+      if (!tokenClient) setupTokenClient();
+      if (!tokenClient || !state.gdriveUserEmail) return;
+      try {
+        pendingAuthCallback = onSuccess;
+        tokenClient.requestAccessToken({ prompt: 'none', login_hint: state.gdriveUserEmail });
+      } catch (e) {
+        updateGoogleDriveUI();
+      }
     }
 
     async function fetchGoogleUserEmail() {
@@ -2971,78 +3109,142 @@
         });
         if (res.ok) {
           const info = await res.json();
-          if (info.email) state.gdriveUserEmail = info.email;
+          if (info.email) {
+            state.gdriveUserEmail = info.email;
+            localStorage.setItem('gdrive_user_email', info.email);
+          }
         }
       } catch (e) {
-        console.warn('사용자 이메일 조회 실패:', e);
+        console.warn('이메일 조회 생략:', e);
       }
     }
 
+    function openGoogleDriveModal() {
+      updateGoogleDriveUI();
+      const modal = document.getElementById('googleDriveModal');
+      if (modal) {
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+    }
+
+    function closeGoogleDriveModal() {
+      const modal = document.getElementById('googleDriveModal');
+      if (modal) {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+    }
+
+    function connectGoogleDrive() {
+      if (!tokenClient) setupTokenClient();
+      if (!tokenClient) {
+        showToast('구글 인증 모듈을 불러오는 중입니다. 잠시 후 다시 눌러주세요.');
+        return;
+      }
+      pendingAuthCallback = () => {
+        syncWithGoogleDrive(true);
+        showToast('구글 드라이브와 연동되었습니다.');
+      };
+      tokenClient.requestAccessToken({
+        prompt: state.gdriveUserEmail ? '' : 'consent',
+        login_hint: state.gdriveUserEmail || undefined
+      });
+    }
+
+    function disconnectGoogleDrive() {
+      state.gdriveAccessToken = '';
+      state.gdriveTokenExpiry = 0;
+      state.gdriveUserEmail = '';
+      state.gdriveFileId = '';
+      state.gdriveLastSync = '';
+      localStorage.removeItem('gdrive_access_token');
+      localStorage.removeItem('gdrive_token_expiry');
+      localStorage.removeItem('gdrive_user_email');
+      localStorage.removeItem('gdrive_file_id');
+      localStorage.removeItem('gdrive_last_sync');
+      updateGoogleDriveUI();
+      showToast('구글 드라이브 연동이 해제되었습니다.');
+    }
+
+    function saveGoogleClientId() {
+      const val = document.getElementById('gdriveClientIdInput')?.value.trim();
+      if (!val) return;
+      state.gdriveClientId = val;
+      localStorage.setItem('gdrive_client_id', val);
+      setupTokenClient();
+      showToast('클라이언트 ID가 저장되었습니다.');
+    }
+
+    function copyCurrentOrigin() {
+      const text = window.location.origin;
+      const temp = document.createElement('textarea');
+      temp.value = text;
+      document.body.appendChild(temp);
+      temp.select();
+      document.execCommand('copy');
+      document.body.removeChild(temp);
+      showToast('현재 웹 주소가 복사되었습니다.');
+    }
+
     function updateGoogleDriveUI() {
-      const headerBtn = document.getElementById('googleDriveHeaderBtn');
-      const statusDot = document.getElementById('googleDriveStatusDot');
-      const btnLabel = document.getElementById('googleDriveBtnLabel');
+      const dot = document.getElementById('googleDriveStatusDot');
+      const label = document.getElementById('googleDriveBtnLabel');
       const badge = document.getElementById('gdriveConnectionBadge');
       const infoBox = document.getElementById('gdriveConnectedInfo');
+      const emailEl = document.getElementById('gdriveUserEmail');
+      const syncTimeEl = document.getElementById('gdriveLastSyncTime');
       const connectBtn = document.getElementById('gdriveConnectBtn');
       const syncNowBtn = document.getElementById('gdriveSyncNowBtn');
       const disconnectBtn = document.getElementById('gdriveDisconnectBtn');
 
       const valid = isGoogleTokenValid();
-      const hasAccount = Boolean(state.gdriveUserEmail);
+      const hasHistory = Boolean(state.gdriveUserEmail);
 
       if (valid) {
-        if (headerBtn) headerBtn.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg border border-emerald-300 bg-emerald-50 text-emerald-900 hover:bg-emerald-100 shadow-2xs transition cursor-pointer';
-        if (statusDot) statusDot.className = 'w-2 h-2 rounded-full bg-emerald-500';
-        if (btnLabel) btnLabel.textContent = '☁️ 드라이브 연동됨';
+        if (dot) dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+        if (label) label.textContent = '☁️ 드라이브 연동됨';
         if (badge) {
-          badge.textContent = '● 실시간 자동 동기화 중';
           badge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800';
+          badge.textContent = '실시간 동기화 활성';
         }
-      } else if (hasAccount) {
-        if (headerBtn) headerBtn.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100 shadow-2xs transition cursor-pointer';
-        if (statusDot) statusDot.className = 'w-2 h-2 rounded-full bg-amber-500';
-        if (btnLabel) btnLabel.textContent = '☁️ 드라이브 재연결';
+        if (infoBox) infoBox.classList.remove('hidden');
+        if (emailEl) emailEl.textContent = state.gdriveUserEmail || '구글 계정';
+        if (syncTimeEl) syncTimeEl.textContent = state.gdriveLastSync || '방금 전';
+        if (connectBtn) connectBtn.classList.add('hidden');
+        if (syncNowBtn) syncNowBtn.classList.remove('hidden');
+        if (disconnectBtn) disconnectBtn.classList.remove('hidden');
+      } else if (hasHistory) {
+        if (dot) dot.className = 'w-2 h-2 rounded-full bg-amber-400';
+        if (label) label.textContent = '☁️ 드라이브 재연결';
         if (badge) {
-          badge.textContent = '세션 만료 (재연결 필요)';
           badge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800';
+          badge.textContent = '세션 만료 (재연결 필요)';
         }
+        if (infoBox) infoBox.classList.remove('hidden');
+        if (emailEl) emailEl.textContent = state.gdriveUserEmail;
+        if (syncTimeEl) syncTimeEl.textContent = state.gdriveLastSync || '-';
+        if (connectBtn) {
+          connectBtn.classList.remove('hidden');
+          connectBtn.innerHTML = '<span>🔄</span> 구글 드라이브 재연결';
+        }
+        if (syncNowBtn) syncNowBtn.classList.add('hidden');
+        if (disconnectBtn) disconnectBtn.classList.remove('hidden');
       } else {
-        if (headerBtn) headerBtn.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg border border-sky-200 bg-sky-50 text-sky-800 hover:bg-sky-100 shadow-2xs transition cursor-pointer';
-        if (statusDot) statusDot.className = 'w-2 h-2 rounded-full bg-slate-400';
-        if (btnLabel) btnLabel.textContent = '☁️ 구글 드라이브 연동';
+        if (dot) dot.className = 'w-2 h-2 rounded-full bg-slate-400';
+        if (label) label.textContent = '☁️ 구글 드라이브 연동';
         if (badge) {
-          badge.textContent = '미연동 (기기 저장소 사용 중)';
           badge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-200 text-slate-700';
+          badge.textContent = '미연동 (기기 저장소 사용 중)';
         }
-      }
-
-      if (hasAccount) {
-        infoBox?.classList.remove('hidden');
-        document.getElementById('gdriveUserEmail').textContent = state.gdriveUserEmail;
-        document.getElementById('gdriveLastSyncTime').textContent = state.gdriveLastSync || '대기 중';
-        connectBtn?.classList.toggle('hidden', valid);
-        if (connectBtn && !valid) connectBtn.innerHTML = '<span>🔄</span> 구글 계정 재연결';
-        syncNowBtn?.classList.toggle('hidden', !valid);
-        disconnectBtn?.classList.remove('hidden');
-      } else {
-        infoBox?.classList.add('hidden');
-        connectBtn?.classList.remove('hidden');
-        if (connectBtn) connectBtn.innerHTML = '<span>🔑</span> 구글 계정 로그인 및 동기화 시작';
-        syncNowBtn?.classList.add('hidden');
-        disconnectBtn?.classList.add('hidden');
-      }
-    }
-
-    function scheduleGoogleDriveUpload() {
-      if (state.gdriveSyncTimer) clearTimeout(state.gdriveSyncTimer);
-      state.gdriveSyncTimer = setTimeout(async () => {
-        if (!isGoogleTokenValid()) {
-          silentRefreshGoogleToken();
-          return;
+        if (infoBox) infoBox.classList.add('hidden');
+        if (connectBtn) {
+          connectBtn.classList.remove('hidden');
+          connectBtn.innerHTML = '<span>🔑</span> 구글 계정 로그인 및 동기화 시작';
         }
-        await uploadToGoogleDrive(true);
-      }, 1200);
+        if (syncNowBtn) syncNowBtn.classList.add('hidden');
+        if (disconnectBtn) disconnectBtn.classList.add('hidden');
+      }
     }
 
     async function manualSyncGoogleDrive() {
@@ -3050,124 +3252,188 @@
         connectGoogleDrive();
         return;
       }
-      await syncWithGoogleDrive(false);
+      await syncWithGoogleDrive(true);
+      showToast('구글 드라이브 동기화가 완료되었습니다.');
     }
 
-    async function syncWithGoogleDrive(silent = true) {
+    async function syncWithGoogleDrive(pullFirst = false) {
       if (!isGoogleTokenValid()) return;
       try {
-        const fileId = await findOrCreateDriveFile();
-        if (!fileId) return;
-        state.gdriveFileId = fileId;
-
-        const res = await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`, {
-          headers: { Authorization: `Bearer ${state.gdriveAccessToken}` }
-        });
-        if (res.ok) {
-          const text = await res.text();
-          if (text && text.trim()) {
-            const remote = JSON.parse(text);
-            const remoteEntries = Array.isArray(remote.entries) ? remote.entries : [];
-            const remoteWeather = remote.weatherByDate && typeof remote.weatherByDate === 'object' ? remote.weatherByDate : {};
-
-            if (remoteEntries.length > 0 || Object.keys(remoteWeather).length > 0) {
-              // 병합 (ID 기준 중복 제거)
-              const map = new Map();
-              for (const item of remoteEntries) map.set(item.id, item);
-              for (const item of state.entries) map.set(item.id, item);
-              state.entries = Array.from(map.values());
-              state.weatherByDate = { ...remoteWeather, ...state.weatherByDate };
-              saveToStorage(false);
-              refreshActiveView();
+        let fileId = state.gdriveFileId;
+        if (!fileId) {
+          const q = encodeURIComponent(`name='${GDRIVE_FILE_NAME}' and trashed=false`);
+          const searchRes = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)`, {
+            headers: { Authorization: `Bearer ${state.gdriveAccessToken}` }
+          });
+          if (searchRes.ok) {
+            const searchData = await searchRes.json();
+            if (searchData.files && searchData.files.length > 0) {
+              fileId = searchData.files[0].id;
+              state.gdriveFileId = fileId;
+              localStorage.setItem('gdrive_file_id', fileId);
             }
           }
         }
-        await uploadToGoogleDrive(silent);
-      } catch (err) {
-        console.error('구글 드라이브 동기화 오류:', err);
-        if (!silent) showToast('드라이브 동기화 중 오류가 발생했습니다.', 'error');
-      }
-    }
 
-    async function findOrCreateDriveFile() {
-      if (state.gdriveFileId) return state.gdriveFileId;
-      const query = encodeURIComponent(`name='${GDRIVE_FILE_NAME}' and trashed=false`);
-      const searchRes = await fetch(`https://www.googleapis.com/drive/v3/files?q=${query}&spaces=drive&fields=files(id,name)`, {
-        headers: { Authorization: `Bearer ${state.gdriveAccessToken}` }
-      });
-      if (searchRes.ok) {
-        const data = await searchRes.json();
-        if (data.files && data.files.length > 0) {
-          return data.files[0].id;
+        if (pullFirst && fileId) {
+          const dlRes = await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`, {
+            headers: { Authorization: `Bearer ${state.gdriveAccessToken}` }
+          });
+          if (dlRes.ok) {
+            const cloudData = await dlRes.json();
+            if (cloudData && (cloudData.updatedAt || 0) > state.updatedAt) {
+              state.entries = Array.isArray(cloudData.entries) ? cloudData.entries : [];
+              state.weatherByDate = cloudData.weatherByDate || {};
+              state.updatedAt = cloudData.updatedAt;
+              localStorage.setItem(STORAGE_KEY, JSON.stringify({
+                entries: state.entries,
+                weatherByDate: state.weatherByDate,
+                updatedAt: state.updatedAt
+              }));
+              updateBadges();
+              if (state.activeView === 'diary') renderCalendar();
+              else if (state.activeView === 'gantt') renderGanttChart();
+              else if (state.activeView === 'cropCompare') renderCropCompareView();
+              else renderAllList();
+            }
+          }
         }
-      }
 
-      // 파일이 없으면 새로 생성
-      const createRes = await fetch('https://www.googleapis.com/drive/v3/files', {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${state.gdriveAccessToken}`,
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          name: GDRIVE_FILE_NAME,
-          mimeType: 'application/json'
-        })
-      });
-      if (createRes.ok) {
-        const created = await createRes.json();
-        return created.id;
-      }
-      return null;
-    }
-
-    async function uploadToGoogleDrive(silent = true) {
-      if (!isGoogleTokenValid()) return;
-      try {
-        const fileId = await findOrCreateDriveFile();
-        if (!fileId) return;
-        state.gdriveFileId = fileId;
-
-        const body = JSON.stringify({
-          updatedAt: new Date().toISOString(),
+        // 로컬 최신 데이터를 드라이브에 업로드
+        const payload = JSON.stringify({
           entries: state.entries,
-          weatherByDate: state.weatherByDate
-        }, null, 2);
+          weatherByDate: state.weatherByDate,
+          updatedAt: state.updatedAt || Date.now()
+        });
 
-        const uploadRes = await fetch(`https://www.googleapis.com/upload/drive/v3/files/${fileId}?uploadType=media`, {
-          method: 'PATCH',
+        const metadata = { name: GDRIVE_FILE_NAME, mimeType: 'application/json' };
+        const boundary = '-------314159265358979323846';
+        const body =
+          `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(metadata)}\r\n` +
+          `--${boundary}\r\nContent-Type: application/json\r\n\r\n${payload}\r\n` +
+          `--${boundary}--`;
+
+        const url = fileId
+          ? `https://www.googleapis.com/upload/drive/v3/files/${fileId}?uploadType=multipart`
+          : 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart';
+        const method = fileId ? 'PATCH' : 'POST';
+
+        const upRes = await fetch(url, {
+          method,
           headers: {
             Authorization: `Bearer ${state.gdriveAccessToken}`,
-            'Content-Type': 'application/json'
+            'Content-Type': `multipart/related; boundary="${boundary}"`
           },
           body
         });
 
-        if (uploadRes.ok) {
+        if (upRes.ok) {
+          const upData = await upRes.json();
+          if (upData.id) {
+            state.gdriveFileId = upData.id;
+            localStorage.setItem('gdrive_file_id', upData.id);
+          }
           const nowStr = new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
-          state.gdriveLastSync = `${formatDateISO(new Date())} ${nowStr}`;
-          saveGDriveMeta();
+          state.gdriveLastSync = nowStr;
+          localStorage.setItem('gdrive_last_sync', nowStr);
           updateGoogleDriveUI();
-          if (!silent) showToast('구글 드라이브와 동기화가 완료되었습니다.');
         }
       } catch (err) {
-        console.error('구글 드라이브 업로드 오류:', err);
+        console.error('구글 드라이브 동기화 오류:', err);
       }
     }
 
     // =========================================================================
-    // 14. PWA 설치 안내 및 단독 실행 HTML 다운로드
+    // 14. PWA 매니페스트 · 아이콘 · 서비스 워커 등록 및 앱 설치 실행
     // =========================================================================
     let deferredInstallPrompt = null;
+
+    function initPWA() {
+      try {
+        // 1) 초록색 바탕 + 새싹 SVG 아이콘 생성
+        const svgIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+          <rect width="512" height="512" rx="112" fill="#2D6A4F"/>
+          <path d="M256 390V235" stroke="#A3E635" stroke-width="28" stroke-linecap="round"/>
+          <path d="M256 265C256 190 325 145 395 155C395 230 335 275 256 265Z" fill="#BEF264"/>
+          <path d="M256 295C256 225 190 185 125 195C125 265 180 305 256 295Z" fill="#86EFAC"/>
+        </svg>`;
+        const svgDataUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgIcon);
+
+        const iconLink = document.getElementById('pwaAppIconLink');
+        if (iconLink) iconLink.href = svgDataUrl;
+
+        // 2) Web App Manifest 동적 생성 및 연결 (크롬 네이티브 앱 설치 조건 충족)
+        const manifestObj = {
+          name: '텃밭 일지',
+          short_name: '텃밭 일지',
+          description: '작물 재배 다이어리 및 연단위 재배차트',
+          start_url: window.location.href,
+          scope: window.location.origin + '/',
+          display: 'standalone',
+          background_color: '#F8F9F6',
+          theme_color: '#2D6A4F',
+          icons: [
+            {
+              src: svgDataUrl,
+              sizes: '192x192',
+              type: 'image/svg+xml',
+              purpose: 'any maskable'
+            },
+            {
+              src: svgDataUrl,
+              sizes: '512x512',
+              type: 'image/svg+xml',
+              purpose: 'any maskable'
+            }
+          ]
+        };
+
+        const manifestBlob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
+        const manifestUrl = URL.createObjectURL(manifestBlob);
+        const manifestLink = document.getElementById('pwaManifestLink');
+        if (manifestLink) manifestLink.href = manifestUrl;
+
+        // 3) 경량 서비스 워커 등록 (HTTPS 환경에서 beforeinstallprompt 활성화 지원)
+        if ('serviceWorker' in navigator && window.location.protocol === 'https:') {
+          const swCode = `
+            self.addEventListener('install', (e) => self.skipWaiting());
+            self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
+            self.addEventListener('fetch', (e) => {
+              e.respondWith(fetch(e.request).catch(() => caches.match(e.request)));
+            });
+          `;
+          const swBlob = new Blob([swCode], { type: 'application/javascript' });
+          const swUrl = URL.createObjectURL(swBlob);
+          navigator.serviceWorker.register(swUrl).catch(() => {});
+        }
+      } catch (err) {
+        console.warn('PWA 초기화 참고:', err);
+      }
+    }
+
+    initPWA();
+
     window.addEventListener('beforeinstallprompt', (e) => {
       e.preventDefault();
       deferredInstallPrompt = e;
+      const installBtn = document.getElementById('installPwaBtn');
+      if (installBtn) {
+        installBtn.innerHTML = '<span>📲</span> 앱 바로 설치하기';
+      }
+    });
+
+    window.addEventListener('appinstalled', () => {
+      deferredInstallPrompt = null;
+      showToast('텃밭 일지 앱이 홈 화면에 설치되었습니다!');
     });
 
     function triggerPwaInstall() {
       if (deferredInstallPrompt) {
         deferredInstallPrompt.prompt();
-        deferredInstallPrompt.userChoice.then(() => {
+        deferredInstallPrompt.userChoice.then((choice) => {
+          if (choice && choice.outcome === 'accepted') {
+            showToast('앱 설치가 시작되었습니다.');
+          }
           deferredInstallPrompt = null;
         });
       } else {
