@@ -273,7 +273,7 @@
             🌱 발아
           </span>
           <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-lime-50 text-lime-800 border border-lime-200 font-medium">
-            🌿 모종 정식
+            🌿 정식
           </span>
           <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-sky-50 text-sky-800 border border-sky-200 font-medium">
             💧 돌보기
@@ -455,7 +455,7 @@
             <option value="ALL">모든 작업</option>
             <option value="sowing">🫘 파종</option>
             <option value="germination">🌱 발아</option>
-            <option value="transplanting">🌿 모종 정식</option>
+            <option value="transplanting">🌿 정식</option>
             <option value="caring">💧 돌보기</option>
             <option value="harvesting">🧺 수확</option>
           </select>
@@ -517,28 +517,24 @@
         <form id="diaryEntryForm" onsubmit="handleDiarySubmit(event)" class="space-y-4">
           <input type="hidden" id="entryEditId" value="" />
 
-          <div class="flex items-center justify-between">
+          <div class="flex flex-wrap items-center justify-between gap-2">
             <span id="formModeTitle" class="text-sm font-bold text-botanicalPrimary">✍️ 새 일지 추가</span>
-            <button type="button" id="cancelEditBtn" onclick="resetDiaryForm()"
-              class="hidden text-xs text-slate-500 hover:text-slate-800 underline cursor-pointer">
-              수정 취소 (새로 입력)
-            </button>
+            <div class="flex items-center gap-2">
+              <label for="entryDateInput" class="text-xs font-bold text-slate-600">📅 날짜:</label>
+              <input type="date" id="entryDateInput" required onchange="handleModalDateChange(this.value)"
+                class="rounded-xl border border-slate-300 px-2.5 py-1 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-botanicalPrimary/30 focus:border-botanicalPrimary" />
+              <button type="button" id="cancelEditBtn" onclick="resetDiaryForm()"
+                class="hidden text-xs text-slate-500 hover:text-slate-800 underline cursor-pointer">
+                수정 취소
+              </button>
+            </div>
           </div>
 
-          <!-- 0) 날짜 직접 선택 입력란 -->
-          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <label for="entryDateInput" class="text-xs font-bold text-slate-700 flex items-center gap-1.5">
-              <span>📆</span> 기록 날짜 선택 <span class="text-rose-500">*</span>
-            </label>
-            <input type="date" id="entryDateInput" required onchange="handleModalDateChange(this.value)"
-              class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs sm:text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-botanicalPrimary/30 focus:border-botanicalPrimary" />
-          </div>
-
-          <!-- 1) 날씨 선택 버튼 & 기온 입력 (날짜 종속, 선택 입력) -->
+          <!-- 1) 날씨 선택 버튼 & 기온 입력 (날짜 종속) -->
           <div>
             <div class="flex items-center justify-between mb-1.5">
               <label class="text-xs font-bold text-slate-700">
-                1. 해당 날짜의 날씨 및 기온 <span class="text-[11px] font-normal text-slate-400">(선택 사항 · 날짜별 공통 적용)</span>
+                1. 해당 날짜의 날씨 및 기온 <span class="text-[11px] font-normal text-slate-400">(날짜별 공통 적용)</span>
               </label>
               <button type="button" onclick="clearFormWeather()" class="text-[11px] text-slate-400 hover:text-slate-700 underline cursor-pointer">
                 날씨 비우기
@@ -556,7 +552,7 @@
                     ±
                   </button>
                   <div class="relative flex-1">
-                    <input type="text" inputmode="text" id="entryMinTempInput" placeholder="예: -3.5 또는 12"
+                    <input type="text" inputmode="decimal" id="entryMinTempInput" placeholder="예: 3.5 또는 12"
                       oninput="sanitizeTempInput(this)"
                       class="w-full rounded-xl border border-slate-300 pl-3 pr-8 py-1.5 text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-botanicalPrimary/30 focus:border-botanicalPrimary" />
                     <span class="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-500">°C</span>
@@ -571,7 +567,7 @@
                     ±
                   </button>
                   <div class="relative flex-1">
-                    <input type="text" inputmode="text" id="entryMaxTempInput" placeholder="예: -1.0 또는 24.5"
+                    <input type="text" inputmode="decimal" id="entryMaxTempInput" placeholder="예: 15.0 또는 24.5"
                       oninput="sanitizeTempInput(this)"
                       class="w-full rounded-xl border border-slate-300 pl-3 pr-8 py-1.5 text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-botanicalPrimary/30 focus:border-botanicalPrimary" />
                     <span class="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-500">°C</span>
@@ -584,7 +580,7 @@
           <!-- 2) 작물 이름 입력 + 최근 입력 / 유사 작물 추천 -->
           <div>
             <label for="entryCropInput" class="block text-xs font-bold text-slate-700 mb-1.5">
-              2. 작물 이름 <span class="text-[11px] font-normal text-slate-400">(선택 사항 · 쉼표(,)로 여러 작물 동시 입력 가능)</span>
+              2. 작물 이름 <span class="text-[11px] font-normal text-slate-400">(쉼표(,)로 여러 작물 동시 입력 가능)</span>
             </label>
             <input type="text" id="entryCropInput" oninput="handleCropInputChange()"
               placeholder="작물 이름을 입력하거나 아래에서 선택하세요 (예: 고추, 방울토마토)"
@@ -600,7 +596,7 @@
             <label class="block text-xs font-bold text-slate-700 mb-1.5">
               3. 한 일 (작업 선택) <span class="text-[11px] font-normal text-slate-400">(작물 입력 시 적용)</span>
             </label>
-            <div class="grid grid-cols-2 sm:grid-cols-5 gap-2" id="taskRadioGroup">
+            <div class="grid grid-cols-5 gap-1 sm:gap-2" id="taskRadioGroup">
               <!-- JS 렌더링 -->
             </div>
           </div>
@@ -1055,7 +1051,7 @@
       },
       transplanting: {
         key: 'transplanting',
-        label: '모종 정식',
+        label: '정식',
         icon: '🌿',
         badgeBg: 'bg-lime-50',
         badgeText: 'text-lime-800',
@@ -2649,7 +2645,7 @@
         const active = formSelectedTask === t.key;
         return `
           <button type="button" onclick="selectFormTask('${t.key}')"
-            class="py-2 px-2.5 rounded-xl text-xs font-bold border transition cursor-pointer flex items-center justify-center gap-1 ${
+            class="py-2 px-1 sm:px-2.5 rounded-xl text-[11px] sm:text-xs font-bold border transition cursor-pointer flex items-center justify-center gap-0.5 sm:gap-1 whitespace-nowrap ${
               active
                 ? 'bg-botanicalPrimary text-white border-botanicalPrimary shadow-2xs'
                 : `${t.badgeBg} ${t.badgeText} ${t.badgeBorder} hover:opacity-90`
