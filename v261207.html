@@ -938,6 +938,12 @@
       </div>
 
       <div class="p-5 space-y-4 max-h-[80vh] overflow-y-auto custom-scroll text-xs sm:text-sm">
+        <!-- 접속 환경 및 도메인 불일치 안내 배너 -->
+        <div id="gdriveEnvWarningBanner" class="hidden p-3.5 rounded-xl border border-amber-300 bg-amber-50 text-amber-900 space-y-1 text-xs leading-relaxed">
+          <p class="font-bold">⚠️ 현재 접속 환경 안내</p>
+          <p id="gdriveEnvWarningText"></p>
+        </div>
+
         <!-- 현재 연동 상태 카드 -->
         <div id="gdriveStatusCard" class="p-3.5 rounded-xl border border-slate-200 bg-slate-50/80 space-y-2">
           <div class="flex items-center justify-between gap-2">
@@ -951,6 +957,7 @@
             <p>📄 동기화 파일: <strong class="text-slate-800">텃밭일지_자동동기화.json</strong></p>
             <p>🕒 마지막 동기화: <span id="gdriveLastSyncTime" class="font-semibold text-botanicalPrimary">-</span></p>
           </div>
+          <p id="gdriveErrorNotice" class="hidden text-xs text-rose-600 font-semibold pt-1 border-t border-slate-200/70"></p>
         </div>
 
         <!-- 로그인 / 수동 동기화 / 로그아웃 액션 버튼 -->
@@ -3044,8 +3051,42 @@
       return Boolean(state.gdriveAccessToken && state.gdriveTokenExpiry > Date.now() + 30000);
     }
 
+    function checkGoogleDriveEnvironment() {
+      const banner = document.getElementById('gdriveEnvWarningBanner');
+      const textEl = document.getElementById('gdriveEnvWarningText');
+      if (!banner || !textEl) return;
+
+      const protocol = window.location.protocol;
+      const origin = window.location.origin;
+      const isDefaultClient = (state.gdriveClientId || DEFAULT_GOOGLE_CLIENT_ID).trim() === DEFAULT_GOOGLE_CLIENT_ID;
+      const expectedOrigin = 'https://annekim8763-alt.github.io';
+
+      if (protocol === 'file:') {
+        banner.classList.remove('hidden');
+        textEl.innerHTML = '로컬 파일(<code>file://</code>)로 직접 실행 중일 때는 구글 보안 정책상 로그인이 차단됩니다. 배포된 웹 주소(<strong>https://annekim8763-alt.github.io</strong>)에서 열어주세요.';
+      } else if (isDefaultClient && origin !== expectedOrigin) {
+        banner.classList.remove('hidden');
+        textEl.innerHTML = `현재 접속 주소(<code>${escapeHtml(origin)}</code>)가 Google Cloud에 등록된 승인 주소(<code>${expectedOrigin}</code>)와 다릅니다. 미리보기 창이 아닌 실제 배포 주소에서 접속하거나 고급 설정에서 본인 클라이언트 ID를 입력해 주세요.`;
+      } else {
+        banner.classList.add('hidden');
+      }
+    }
+
+    function setGoogleDriveError(msg) {
+      const errEl = document.getElementById('gdriveErrorNotice');
+      if (!errEl) return;
+      if (msg) {
+        errEl.textContent = `❌ ${msg}`;
+        errEl.classList.remove('hidden');
+      } else {
+        errEl.textContent = '';
+        errEl.classList.add('hidden');
+      }
+    }
+
     function initGoogleDriveClient() {
       updateGoogleDriveUI();
+      checkGoogleDriveEnvironment();
       const clientInp = document.getElementById('gdriveClientIdInput');
       if (clientInp) clientInp.value = state.gdriveClientId || DEFAULT_GOOGLE_CLIENT_ID;
       const originDisp = document.getElementById('currentOriginDisplay');
@@ -3068,7 +3109,14 @@
         client_id: cid,
         scope: GDRIVE_SCOPE,
         callback: async (tokenResponse) => {
+          if (tokenResponse && tokenResponse.error) {
+            const errDesc = tokenResponse.error_description || tokenResponse.error;
+            setGoogleDriveError(`구글 인증 실패: ${errDesc}`);
+            showToast(`구글 인증 오류: ${tokenResponse.error}`);
+            return;
+          }
           if (tokenResponse && tokenResponse.access_token) {
+            setGoogleDriveError('');
             state.gdriveAccessToken = tokenResponse.access_token;
             const expiresInSec = Number(tokenResponse.expires_in || 3500);
             state.gdriveTokenExpiry = Date.now() + expiresInSec * 1000;
@@ -3086,18 +3134,35 @@
               await syncWithGoogleDrive(true);
             }
           }
+        },
+        error_callback: (err) => {
+          pendingAuthCallback = null;
+          let msg = '구글 로그인 창이 닫혔거나 차단되었습니다.';
+          if (err && err.type === 'popup_blocked') {
+            msg = '브라우저에서 로그인 팝업이 차단되었습니다. 팝업 차단을 허용한 뒤 다시 시도해 주세요.';
+          } else if (err && err.type === 'popup_closed') {
+            msg = '구글 로그인 창이 닫혀 연동이 취소되었습니다.';
+          } else if (err && err.message) {
+            msg = `인증 오류: ${err.message}`;
+          }
+          setGoogleDriveError(msg);
+          showToast(msg);
         }
       });
     }
 
     function silentRefreshGoogleToken(onSuccess = null) {
-      if (!tokenClient) setupTokenClient();
-      if (!tokenClient || !state.gdriveUserEmail) return;
+      if (!state.gdriveUserEmail || !tokenClient) return;
+      pendingAuthCallback = () => {
+        if (onSuccess) onSuccess();
+      };
       try {
-        pendingAuthCallback = onSuccess;
-        tokenClient.requestAccessToken({ prompt: 'none', login_hint: state.gdriveUserEmail });
+        tokenClient.requestAccessToken({
+          prompt: 'none',
+          login_hint: state.gdriveUserEmail
+        });
       } catch (e) {
-        updateGoogleDriveUI();
+        pendingAuthCallback = null;
       }
     }
 
@@ -3109,18 +3174,83 @@
         });
         if (res.ok) {
           const info = await res.json();
-          if (info.email) {
+          if (info && info.email) {
             state.gdriveUserEmail = info.email;
             localStorage.setItem('gdrive_user_email', info.email);
           }
         }
-      } catch (e) {
-        console.warn('이메일 조회 생략:', e);
+      } catch (err) {
+        console.error('구글 계정 정보 조회 오류:', err);
+      }
+    }
+
+    function updateGoogleDriveUI() {
+      const dot = document.getElementById('googleDriveStatusDot');
+      const btnLabel = document.getElementById('googleDriveBtnLabel');
+      const headerBtn = document.getElementById('googleDriveHeaderBtn');
+      const badge = document.getElementById('gdriveConnectionBadge');
+      const infoBox = document.getElementById('gdriveConnectedInfo');
+      const emailEl = document.getElementById('gdriveUserEmail');
+      const timeEl = document.getElementById('gdriveLastSyncTime');
+      const connectBtn = document.getElementById('gdriveConnectBtn');
+      const syncNowBtn = document.getElementById('gdriveSyncNowBtn');
+      const disconnectBtn = document.getElementById('gdriveDisconnectBtn');
+
+      const valid = isGoogleTokenValid();
+      const hasHistory = Boolean(state.gdriveUserEmail);
+
+      if (valid) {
+        if (dot) dot.className = 'w-2 h-2 rounded-full bg-emerald-500 animate-pulse';
+        if (btnLabel) btnLabel.textContent = '☁️ 드라이브 연동됨';
+        if (headerBtn) headerBtn.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg border border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 shadow-2xs transition cursor-pointer';
+        if (badge) {
+          badge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800';
+          badge.textContent = '실시간 동기화 중';
+        }
+        if (infoBox) infoBox.classList.remove('hidden');
+        if (emailEl) emailEl.textContent = state.gdriveUserEmail || '구글 계정 연결됨';
+        if (timeEl) timeEl.textContent = state.gdriveLastSync || '방금 전';
+        if (connectBtn) connectBtn.classList.add('hidden');
+        if (syncNowBtn) syncNowBtn.classList.remove('hidden');
+        if (disconnectBtn) disconnectBtn.classList.remove('hidden');
+      } else if (hasHistory) {
+        if (dot) dot.className = 'w-2 h-2 rounded-full bg-amber-500';
+        if (btnLabel) btnLabel.textContent = '☁️ 드라이브 재연결';
+        if (headerBtn) headerBtn.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg border border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100 shadow-2xs transition cursor-pointer';
+        if (badge) {
+          badge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800';
+          badge.textContent = '세션 만료 (재연결 필요)';
+        }
+        if (infoBox) infoBox.classList.remove('hidden');
+        if (emailEl) emailEl.textContent = state.gdriveUserEmail;
+        if (timeEl) timeEl.textContent = state.gdriveLastSync || '-';
+        if (connectBtn) {
+          connectBtn.classList.remove('hidden');
+          connectBtn.innerHTML = '<span>🔄</span> 구글 드라이브 재연결';
+        }
+        if (syncNowBtn) syncNowBtn.classList.add('hidden');
+        if (disconnectBtn) disconnectBtn.classList.remove('hidden');
+      } else {
+        if (dot) dot.className = 'w-2 h-2 rounded-full bg-slate-400';
+        if (btnLabel) btnLabel.textContent = '☁️ 구글 드라이브 연동';
+        if (headerBtn) headerBtn.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg border border-sky-200 bg-sky-50 text-sky-800 hover:bg-sky-100 shadow-2xs transition cursor-pointer';
+        if (badge) {
+          badge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-200 text-slate-700';
+          badge.textContent = '미연동 (기기 저장소 사용 중)';
+        }
+        if (infoBox) infoBox.classList.add('hidden');
+        if (connectBtn) {
+          connectBtn.classList.remove('hidden');
+          connectBtn.innerHTML = '<span>🔑</span> 구글 계정 로그인 및 동기화 시작';
+        }
+        if (syncNowBtn) syncNowBtn.classList.add('hidden');
+        if (disconnectBtn) disconnectBtn.classList.add('hidden');
       }
     }
 
     function openGoogleDriveModal() {
       updateGoogleDriveUI();
+      checkGoogleDriveEnvironment();
       const modal = document.getElementById('googleDriveModal');
       if (modal) {
         modal.classList.remove('hidden');
@@ -3137,22 +3267,39 @@
     }
 
     function connectGoogleDrive() {
+      setGoogleDriveError('');
+      checkGoogleDriveEnvironment();
+      if (window.location.protocol === 'file:') {
+        showToast('로컬 파일에서는 구글 로그인이 불가합니다. 웹 주소로 접속해 주세요.');
+        return;
+      }
       if (!tokenClient) setupTokenClient();
       if (!tokenClient) {
-        showToast('구글 인증 모듈을 불러오는 중입니다. 잠시 후 다시 눌러주세요.');
+        const msg = '구글 인증 스크립트를 불러오지 못했습니다. 네트워크 연결을 확인 후 새로고침해 주세요.';
+        setGoogleDriveError(msg);
+        showToast(msg);
         return;
       }
       pendingAuthCallback = () => {
         syncWithGoogleDrive(true);
         showToast('구글 드라이브와 연동되었습니다.');
       };
-      tokenClient.requestAccessToken({
-        prompt: state.gdriveUserEmail ? '' : 'consent',
-        login_hint: state.gdriveUserEmail || undefined
-      });
+      try {
+        tokenClient.requestAccessToken({
+          prompt: state.gdriveUserEmail ? '' : 'consent',
+          login_hint: state.gdriveUserEmail || undefined
+        });
+      } catch (err) {
+        setGoogleDriveError(`로그인 요청 중 오류가 발생했습니다: ${err.message || err}`);
+      }
     }
 
     function disconnectGoogleDrive() {
+      if (state.gdriveAccessToken && window.google?.accounts?.oauth2) {
+        try {
+          google.accounts.oauth2.revoke(state.gdriveAccessToken, () => {});
+        } catch (e) {}
+      }
       state.gdriveAccessToken = '';
       state.gdriveTokenExpiry = 0;
       state.gdriveUserEmail = '';
@@ -3163,88 +3310,9 @@
       localStorage.removeItem('gdrive_user_email');
       localStorage.removeItem('gdrive_file_id');
       localStorage.removeItem('gdrive_last_sync');
+      setGoogleDriveError('');
       updateGoogleDriveUI();
       showToast('구글 드라이브 연동이 해제되었습니다.');
-    }
-
-    function saveGoogleClientId() {
-      const val = document.getElementById('gdriveClientIdInput')?.value.trim();
-      if (!val) return;
-      state.gdriveClientId = val;
-      localStorage.setItem('gdrive_client_id', val);
-      setupTokenClient();
-      showToast('클라이언트 ID가 저장되었습니다.');
-    }
-
-    function copyCurrentOrigin() {
-      const text = window.location.origin;
-      const temp = document.createElement('textarea');
-      temp.value = text;
-      document.body.appendChild(temp);
-      temp.select();
-      document.execCommand('copy');
-      document.body.removeChild(temp);
-      showToast('현재 웹 주소가 복사되었습니다.');
-    }
-
-    function updateGoogleDriveUI() {
-      const dot = document.getElementById('googleDriveStatusDot');
-      const label = document.getElementById('googleDriveBtnLabel');
-      const badge = document.getElementById('gdriveConnectionBadge');
-      const infoBox = document.getElementById('gdriveConnectedInfo');
-      const emailEl = document.getElementById('gdriveUserEmail');
-      const syncTimeEl = document.getElementById('gdriveLastSyncTime');
-      const connectBtn = document.getElementById('gdriveConnectBtn');
-      const syncNowBtn = document.getElementById('gdriveSyncNowBtn');
-      const disconnectBtn = document.getElementById('gdriveDisconnectBtn');
-
-      const valid = isGoogleTokenValid();
-      const hasHistory = Boolean(state.gdriveUserEmail);
-
-      if (valid) {
-        if (dot) dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
-        if (label) label.textContent = '☁️ 드라이브 연동됨';
-        if (badge) {
-          badge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800';
-          badge.textContent = '실시간 동기화 활성';
-        }
-        if (infoBox) infoBox.classList.remove('hidden');
-        if (emailEl) emailEl.textContent = state.gdriveUserEmail || '구글 계정';
-        if (syncTimeEl) syncTimeEl.textContent = state.gdriveLastSync || '방금 전';
-        if (connectBtn) connectBtn.classList.add('hidden');
-        if (syncNowBtn) syncNowBtn.classList.remove('hidden');
-        if (disconnectBtn) disconnectBtn.classList.remove('hidden');
-      } else if (hasHistory) {
-        if (dot) dot.className = 'w-2 h-2 rounded-full bg-amber-400';
-        if (label) label.textContent = '☁️ 드라이브 재연결';
-        if (badge) {
-          badge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800';
-          badge.textContent = '세션 만료 (재연결 필요)';
-        }
-        if (infoBox) infoBox.classList.remove('hidden');
-        if (emailEl) emailEl.textContent = state.gdriveUserEmail;
-        if (syncTimeEl) syncTimeEl.textContent = state.gdriveLastSync || '-';
-        if (connectBtn) {
-          connectBtn.classList.remove('hidden');
-          connectBtn.innerHTML = '<span>🔄</span> 구글 드라이브 재연결';
-        }
-        if (syncNowBtn) syncNowBtn.classList.add('hidden');
-        if (disconnectBtn) disconnectBtn.classList.remove('hidden');
-      } else {
-        if (dot) dot.className = 'w-2 h-2 rounded-full bg-slate-400';
-        if (label) label.textContent = '☁️ 구글 드라이브 연동';
-        if (badge) {
-          badge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-200 text-slate-700';
-          badge.textContent = '미연동 (기기 저장소 사용 중)';
-        }
-        if (infoBox) infoBox.classList.add('hidden');
-        if (connectBtn) {
-          connectBtn.classList.remove('hidden');
-          connectBtn.innerHTML = '<span>🔑</span> 구글 계정 로그인 및 동기화 시작';
-        }
-        if (syncNowBtn) syncNowBtn.classList.add('hidden');
-        if (disconnectBtn) disconnectBtn.classList.add('hidden');
-      }
     }
 
     async function manualSyncGoogleDrive() {
@@ -3252,19 +3320,70 @@
         connectGoogleDrive();
         return;
       }
+      showToast('구글 드라이브와 동기화 중...');
       await syncWithGoogleDrive(true);
       showToast('구글 드라이브 동기화가 완료되었습니다.');
+    }
+
+    function saveGoogleClientId() {
+      const inp = document.getElementById('gdriveClientIdInput');
+      if (!inp) return;
+      const val = inp.value.trim();
+      state.gdriveClientId = val || DEFAULT_GOOGLE_CLIENT_ID;
+      localStorage.setItem('gdrive_client_id', state.gdriveClientId);
+      setupTokenClient();
+      checkGoogleDriveEnvironment();
+      showToast('클라이언트 ID 설정이 저장되었습니다.');
+    }
+
+    function copyCurrentOrigin() {
+      const origin = window.location.origin;
+      const temp = document.createElement('textarea');
+      temp.value = origin;
+      document.body.appendChild(temp);
+      temp.select();
+      document.execCommand('copy');
+      document.body.removeChild(temp);
+      showToast(`현재 주소(${origin})가 복사되었습니다.`);
     }
 
     async function syncWithGoogleDrive(pullFirst = false) {
       if (!isGoogleTokenValid()) return;
       try {
         let fileId = state.gdriveFileId;
+
+        // 기존 fileId가 유효한지 확인 (삭제된 경우 404 처리)
+        if (fileId) {
+          const checkRes = await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}?fields=id,trashed`, {
+            headers: { Authorization: `Bearer ${state.gdriveAccessToken}` }
+          });
+          if (checkRes.status === 401) {
+            handleExpiredGoogleToken();
+            return;
+          }
+          if (!checkRes.ok) {
+            fileId = '';
+            state.gdriveFileId = '';
+            localStorage.removeItem('gdrive_file_id');
+          } else {
+            const checkMeta = await checkRes.json();
+            if (checkMeta.trashed) {
+              fileId = '';
+              state.gdriveFileId = '';
+              localStorage.removeItem('gdrive_file_id');
+            }
+          }
+        }
+
         if (!fileId) {
           const q = encodeURIComponent(`name='${GDRIVE_FILE_NAME}' and trashed=false`);
           const searchRes = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)`, {
             headers: { Authorization: `Bearer ${state.gdriveAccessToken}` }
           });
+          if (searchRes.status === 401) {
+            handleExpiredGoogleToken();
+            return;
+          }
           if (searchRes.ok) {
             const searchData = await searchRes.json();
             if (searchData.files && searchData.files.length > 0) {
@@ -3279,6 +3398,10 @@
           const dlRes = await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`, {
             headers: { Authorization: `Bearer ${state.gdriveAccessToken}` }
           });
+          if (dlRes.status === 401) {
+            handleExpiredGoogleToken();
+            return;
+          }
           if (dlRes.ok) {
             const cloudData = await dlRes.json();
             if (cloudData && (cloudData.updatedAt || 0) > state.updatedAt) {
@@ -3327,7 +3450,13 @@
           body
         });
 
+        if (upRes.status === 401) {
+          handleExpiredGoogleToken();
+          return;
+        }
+
         if (upRes.ok) {
+          setGoogleDriveError('');
           const upData = await upRes.json();
           if (upData.id) {
             state.gdriveFileId = upData.id;
@@ -3337,10 +3466,22 @@
           state.gdriveLastSync = nowStr;
           localStorage.setItem('gdrive_last_sync', nowStr);
           updateGoogleDriveUI();
+        } else {
+          setGoogleDriveError(`드라이브 업로드 실패 (HTTP ${upRes.status}). Google Drive API 활성화 여부를 확인해 주세요.`);
         }
       } catch (err) {
         console.error('구글 드라이브 동기화 오류:', err);
+        setGoogleDriveError('네트워크 오류로 구글 드라이브 동기화에 실패했습니다.');
       }
+    }
+
+    function handleExpiredGoogleToken() {
+      state.gdriveAccessToken = '';
+      state.gdriveTokenExpiry = 0;
+      localStorage.removeItem('gdrive_access_token');
+      localStorage.removeItem('gdrive_token_expiry');
+      updateGoogleDriveUI();
+      setGoogleDriveError('인증 세션이 만료되었습니다. [구글 드라이브 재연결] 버튼을 눌러주세요.');
     }
 
     // =========================================================================
@@ -3349,93 +3490,46 @@
     let deferredInstallPrompt = null;
 
     function initPWA() {
+      const svgIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#2D6A4F"/><path d="M256 392V232" stroke="#D8F3DC" stroke-width="28" stroke-linecap="round"/><path d="M256 268C256 196 196 144 124 152C120 224 176 276 256 268Z" fill="#95D5B2"/><path d="M256 228C256 156 316 104 388 112C392 184 336 236 256 228Z" fill="#B7E4C7"/></svg>`;
+      const iconDataUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgIcon);
+
+      const iconLink = document.getElementById('pwaAppIconLink');
+      if (iconLink) iconLink.href = iconDataUrl;
+
       try {
-        // 1) 초록색 바탕 + 새싹 SVG 아이콘 생성
-        const svgIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-          <rect width="512" height="512" rx="112" fill="#2D6A4F"/>
-          <path d="M256 390V235" stroke="#A3E635" stroke-width="28" stroke-linecap="round"/>
-          <path d="M256 265C256 190 325 145 395 155C395 230 335 275 256 265Z" fill="#BEF264"/>
-          <path d="M256 295C256 225 190 185 125 195C125 265 180 305 256 295Z" fill="#86EFAC"/>
-        </svg>`;
-        const svgDataUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgIcon);
-
-        const iconLink = document.getElementById('pwaAppIconLink');
-        if (iconLink) iconLink.href = svgDataUrl;
-
-        // 2) Web App Manifest 동적 생성 및 연결 (크롬 네이티브 앱 설치 조건 충족)
         const manifestObj = {
           name: '텃밭 일지',
           short_name: '텃밭 일지',
-          description: '작물 재배 다이어리 및 연단위 재배차트',
+          description: '작물 파종·발아·정식·돌보기·수확 및 연단위 재배차트 다이어리',
           start_url: window.location.href,
-          scope: window.location.origin + '/',
           display: 'standalone',
           background_color: '#F8F9F6',
           theme_color: '#2D6A4F',
           icons: [
-            {
-              src: svgDataUrl,
-              sizes: '192x192',
-              type: 'image/svg+xml',
-              purpose: 'any maskable'
-            },
-            {
-              src: svgDataUrl,
-              sizes: '512x512',
-              type: 'image/svg+xml',
-              purpose: 'any maskable'
-            }
+            { src: iconDataUrl, sizes: '192x192', type: 'image/svg+xml', purpose: 'any maskable' },
+            { src: iconDataUrl, sizes: '512x512', type: 'image/svg+xml', purpose: 'any maskable' }
           ]
         };
-
         const manifestBlob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
         const manifestUrl = URL.createObjectURL(manifestBlob);
         const manifestLink = document.getElementById('pwaManifestLink');
         if (manifestLink) manifestLink.href = manifestUrl;
+      } catch (e) {}
 
-        // 3) 경량 서비스 워커 등록 (HTTPS 환경에서 beforeinstallprompt 활성화 지원)
-        if ('serviceWorker' in navigator && window.location.protocol === 'https:') {
-          const swCode = `
-            self.addEventListener('install', (e) => self.skipWaiting());
-            self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
-            self.addEventListener('fetch', (e) => {
-              e.respondWith(fetch(e.request).catch(() => caches.match(e.request)));
-            });
-          `;
-          const swBlob = new Blob([swCode], { type: 'application/javascript' });
-          const swUrl = URL.createObjectURL(swBlob);
-          navigator.serviceWorker.register(swUrl).catch(() => {});
-        }
-      } catch (err) {
-        console.warn('PWA 초기화 참고:', err);
-      }
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredInstallPrompt = e;
+      });
     }
 
-    initPWA();
-
-    window.addEventListener('beforeinstallprompt', (e) => {
-      e.preventDefault();
-      deferredInstallPrompt = e;
-      const installBtn = document.getElementById('installPwaBtn');
-      if (installBtn) {
-        installBtn.innerHTML = '<span>📲</span> 앱 바로 설치하기';
-      }
-    });
-
-    window.addEventListener('appinstalled', () => {
-      deferredInstallPrompt = null;
-      showToast('텃밭 일지 앱이 홈 화면에 설치되었습니다!');
-    });
-
-    function triggerPwaInstall() {
+    async function triggerPwaInstall() {
       if (deferredInstallPrompt) {
         deferredInstallPrompt.prompt();
-        deferredInstallPrompt.userChoice.then((choice) => {
-          if (choice && choice.outcome === 'accepted') {
-            showToast('앱 설치가 시작되었습니다.');
-          }
-          deferredInstallPrompt = null;
-        });
+        const choice = await deferredInstallPrompt.userChoice;
+        if (choice && choice.outcome === 'accepted') {
+          showToast('홈 화면에 텃밭 일지 앱이 설치되었습니다!');
+        }
+        deferredInstallPrompt = null;
       } else {
         const modal = document.getElementById('installGuideModal');
         if (modal) {
@@ -3466,17 +3560,18 @@
     }
 
     // =========================================================================
-    // 15. 초기화 및 이벤트 바인딩
+    // 15. 앱 초기 실행 및 이벤트 리스너 바인딩
     // =========================================================================
     document.addEventListener('DOMContentLoaded', () => {
       loadFromStorage();
-      updateBadges();
       syncYearLabels();
+      updateBadges();
       renderCalendar();
       initCalendarSwipe();
+      initPWA();
       initGoogleDriveClient();
 
-      // 외부 클릭 시 연·월 선택 팝오버 닫기
+      // 바깥 클릭 시 연·월 선택 팝오버 닫기
       document.addEventListener('click', () => {
         const popover = document.getElementById('monthYearPickerPopover');
         if (popover && !popover.classList.contains('hidden')) {
@@ -3484,13 +3579,13 @@
         }
       });
 
-      // 다른 탭/앱에서 복귀 시 클라우드 동기화 및 무음 토큰 갱신
+      // 다른 앱/탭에서 복귀 시 구글 드라이브 자동 동기화
       document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'visible' && state.gdriveUserEmail) {
           if (isGoogleTokenValid()) {
             syncWithGoogleDrive(true);
           } else {
-            silentRefreshGoogleToken();
+            silentRefreshGoogleToken(() => syncWithGoogleDrive(true));
           }
         }
       });
